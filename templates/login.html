@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Sign in · IT Department Portal{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+    <div class="auth-layout auth-login-layout">
+        <aside class="auth-showcase">
+            <div class="auth-showcase-brand">
+                <span class="auth-brand-mark">IT</span>
+                <span>IT Department<br><strong>Academic Portal</strong></span>
+            </div>
+
+            <div class="auth-showcase-content">
+                <div class="eyebrow">YOUR ACADEMIC WORKSPACE</div>
+                <h1>Learning and teaching, all in one place.</h1>
+                <p>Access class assessments, learning resources, assignments and important department updates.</p>
+
+                <ul class="auth-benefits">
+                    <li><span>01</span> Coursework and assessments</li>
+                    <li><span>02</span> Class resources and announcements</li>
+                    <li><span>03</span> A workspace for students and faculty</li>
+                </ul>
+            </div>
+
+            <p class="auth-showcase-footnote">Secure access for the IT Department community.</p>
+        </aside>
+
+        <section class="auth-form-panel" aria-labelledby="login-heading">
+            <div class="auth-form-heading">
+                <div class="eyebrow">PORTAL ACCESS</div>
+                <h2 id="login-heading">Welcome back</h2>
+                <p class="text-secondary">Sign in with your Department Number (DNo.) or professor username.</p>
+            </div>
+
+            <form method="post" class="auth-form-fields">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="mb-3">
+                    <label class="form-label" for="dno">Department Number / Username</label>
+                    <input class="form-control form-control-lg" id="dno" name="dno"
+                           required autocomplete="username" placeholder="Enter your DNo. or username">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="password">Password</label>
+                    <input class="form-control form-control-lg" id="password" type="password"
+                           name="password" required autocomplete="current-password"
+                           placeholder="Enter your password">
+                </div>
+
+                <button class="btn btn-primary btn-lg w-100 auth-submit" type="submit">
+                    <span>Sign in securely</span><span aria-hidden="true">→</span>
+                </button>
+            </form>
+
+            <div class="auth-account-help">
+                <strong>Need help accessing your account?</strong>
+                <p class="mb-0">Students should contact their professor. Professors and the HOD can use staff account recovery.</p>
+            </div>
+
+            <a class="auth-recovery-link" href="{{ url_for('forgot_professor_password') }}">
+                Staff forgot password?
+            </a>
+            <p class="auth-registration-note">Portal accounts are created by department staff.</p>
+        </section>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% set editing = resource is defined and resource %}
+
+{% block title %}{{ 'Edit resource' if editing else 'Upload resource' }} · IT Portal{% endblock %}
+
+{% block content %}
+<div class="form-card wide">
+    <div class="eyebrow">LEARNING LIBRARY</div>
+    <h2>{{ 'Edit resource' if editing else 'Upload resource' }}</h2>
+
+    <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label" for="resource-title">Title</label>
+            <input class="form-control" id="resource-title" name="title"
+                   value="{{ resource.title if editing else '' }}" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="resource-subject">Subject</label>
+            <input class="form-control" id="resource-subject" name="subject"
+                   value="{{ resource.subject if editing else '' }}">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="resource-description">Description</label>
+            <textarea class="form-control" id="resource-description"
+                      name="description" rows="3">{{ resource.description if editing else '' }}</textarea>
+        </div>
+
+        {% if editing %}
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <div class="form-text">Category</div>
+                <strong>{{ {'note':'Notes','material':'Study materials','syllabus':'Syllabus'}[resource.category] }}</strong>
+            </div>
+            <div class="col-md-6">
+                <div class="form-text">Class</div>
+                <strong>{{ resource.course }} · {{ resource.year }} · {{ resource.section }}</strong>
+            </div>
+            <div class="col-12">
+                <div class="form-text">Original file</div>
+                <a href="{{ url_for('download_upload', filename=resource.filename) }}">
+                    {{ resource.original_name }}
+                </a>
+            </div>
+        </div>
+        {% else %}
+        <div class="mb-3">
+            <label class="form-label" for="resource-category">Category</label>
+            <select class="form-select" id="resource-category" name="category" required>
+                <option value="note" {{ 'selected' if category == 'note' else '' }}>Notes</option>
+                <option value="material" {{ 'selected' if category == 'material' else '' }}>Study materials</option>
+                <option value="syllabus" {{ 'selected' if category == 'syllabus' else '' }}>Syllabus</option>
+            </select>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <label class="form-label" for="resource-course">Course</label>
+                <select class="form-select" id="resource-course" name="course" required>
+                    {% for item in COURSES %}
+                    <option value="{{ item }}">{{ item }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="resource-year">Year</label>
+                <select class="form-select" id="resource-year" name="year" required>
+                    {% for item in YEARS %}
+                    <option value="{{ item }}">{{ item }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="resource-section">Section</label>
+                <select class="form-select" id="resource-section" name="section" required>
+                    {% for item in SECTIONS %}
+                    <option value="{{ item }}">{{ item }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <label class="form-label" for="resource-file">File (max 16 MB)</label>
+            <input class="form-control" id="resource-file" type="file" name="file" required>
+        </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit">
+                {{ 'Save changes' if editing else 'Upload resource' }}
+            </button>
+            <a class="btn btn-outline-secondary"
+               href="{{ url_for('resources', category=resource.category if editing else category) }}">
+                Cancel
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

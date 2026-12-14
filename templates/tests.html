@@ -1,0 +1,157 @@
+
+{% extends "base.html" %}
+{% block title %}Tests · IT Department Portal{% endblock %}
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ASSESSMENTS</div>
+        <h2>Tests</h2>
+        <p class="text-secondary">
+            {% if current_user.role == 'student' %}
+                Examinations assigned to your class.
+            {% elif current_user.role == 'superadmin' %}
+                Review and manage all department tests.
+            {% else %}
+                Review and manage tests for your assigned classes.
+            {% endif %}
+        </p>
+    </div>
+
+    {% if current_user.role != 'student' %}
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" href="{{ url_for('ai_quiz_generator') }}"><i class="bi bi-stars me-1"></i> Generate quiz from document</a>
+        <a class="btn btn-primary" href="{{ url_for('create_test') }}">＋ Create test manually</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-3">
+
+    {% for t in tests %}
+    <div class="col-md-6 col-xl-4">
+        <div class="panel h-100">
+
+            <span class="badge text-bg-primary">
+                {{ t.course }} · {{ t.year }} · {{ t.section }}
+            </span>
+
+            <h5 class="mt-3">{{ t.title }}</h5>
+
+            <p class="text-secondary">{{ t.subject }}</p>
+
+            <div class="small mb-3">
+                <div>
+                    <strong>{{ question_counts[t.id] }}</strong> questions ·
+                    <strong>{{ t.total_marks }}</strong> maximum marks
+                </div>
+                <div class="mt-1">
+                    <strong>{{ t.duration_minutes }}</strong> minutes
+                </div>
+            </div>
+
+            {% if current_user.role == 'student' %}
+
+                <a class="btn btn-primary"
+                   href="{{ url_for('take_test', test_id=t.id) }}">
+                    {{ 'Resume test' if not t.published else 'Attend test' }}
+                </a>
+
+            {% else %}
+
+                <span class="badge {{ 'text-bg-success' if t.published else 'text-bg-secondary' }}">
+                    {{ 'Published' if t.published else 'Draft' }}
+                </span>
+                <span class="badge {{ 'text-bg-success' if t.release_results else 'text-bg-secondary' }}">
+                    {{ 'Results released' if t.release_results else 'Results hidden' }}
+                </span>
+
+            {% endif %}
+
+            <hr>
+
+            <div class="small text-secondary mb-2">
+                <i class="bi bi-person-circle"></i>
+                Created by:
+                <strong class="text-dark">
+                    {{ t.creator.name if t.creator else 'Unknown professor' }}
+                </strong>
+            </div>
+
+            <div class="small text-secondary">
+                <i class="bi bi-calendar-event"></i>
+                Created:
+                <strong class="text-dark">
+                    {{ t.created_at.strftime('%d %b %Y, %I:%M %p') if t.created_at else 'Unknown' }}
+                </strong>
+            </div>
+
+            {% if current_user.role != 'student' %}
+            <div class="small text-secondary mt-2">
+                <i class="bi bi-people"></i>
+                Students attempted:
+                <strong class="text-dark">{{ attempt_counts[t.id].attempted }}</strong>
+                <span class="mx-1">·</span>
+                Submitted:
+                <strong class="text-dark">{{ attempt_counts[t.id].submitted }}</strong>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <form method="post"
+                      action="{{ url_for('manage_test', test_id=t.id) }}"
+                      onsubmit="return confirm('{{ 'Unpublish' if t.published else 'Publish' }} this test?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="{{ 'unpublish' if t.published else 'publish' }}">
+                    <button class="btn btn-sm {{ 'btn-outline-warning' if t.published else 'btn-outline-success' }}"
+                            type="submit">
+                        {{ 'Unpublish' if t.published else 'Publish' }}
+                    </button>
+                </form>
+
+                {% if t.release_results %}
+                <form method="post"
+                      action="{{ url_for('manage_test', test_id=t.id) }}"
+                      onsubmit="return confirm('Hide these test results from students?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="hide_results">
+                    <button class="btn btn-sm btn-outline-secondary" type="submit">
+                        Hide results
+                    </button>
+                </form>
+                {% elif attempt_counts[t.id].submitted > 0 %}
+                <form method="post"
+                      action="{{ url_for('manage_test', test_id=t.id) }}"
+                      onsubmit="return confirm('Release these test results to students?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="release_results">
+                    <button class="btn btn-sm btn-outline-primary" type="submit">
+                        Release results
+                    </button>
+                </form>
+                {% else %}
+                <button class="btn btn-sm btn-outline-primary" type="button" disabled>
+                    Release results
+                </button>
+                <span class="small text-secondary align-self-center">
+                    Available after the first submission.
+                </span>
+                {% endif %}
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+    {% else %}
+
+    <div class="col-12">
+        <div class="panel text-secondary">
+            No tests available.
+        </div>
+    </div>
+
+    {% endfor %}
+
+</div>
+
+{% endblock %}

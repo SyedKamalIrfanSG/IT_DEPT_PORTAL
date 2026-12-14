@@ -1,0 +1,172 @@
+# IT Department Academic Portal
+
+A role-based academic portal for a college IT department. The existing Flask/Jinja application has been retained rather than replaced with React/Next.js: it already has a large set of integrated academic workflows, and a frontend rewrite would add deployment and maintenance risk without improving the core workflows. The UI uses Bootstrap 5, responsive custom CSS, and Chart.js.
+
+## Main capabilities
+
+- **Super Administrator / HOD:** department dashboard, account administration, professor-class assignments, department-wide academic records, analytics, audit logs, and HOD handover.
+- **Professor:** assigned-class dashboard, student account administration within assigned classes, MCQ tests, question bank, assignment creation and grading, resources, announcements, calendar events, and class analytics.
+- **Student:** class-scoped dashboard, tests, assignment submission/resubmission, notes and study materials, announcements, calendar, notifications, and released results.
+- **Assessment:** server-side MCQ scoring, one attempt per student/test, time-limited attempts, draft/publish controls, result release controls, answer review, manual test creation, and a local document-to-quiz generator.
+- **Local NLP quiz generation:** authorized professors and the HOD can upload PDF, DOCX, PPTX, TXT, CSV, TSV and Excel study material, request batches of MCQs, review/select questions, generate additional batches, and create a test from selected or all generated questions. No paid AI API or external network model is called.
+- **Bulk student registration:** authorized staff can upload CSV/TSV, XLS/XLSX, PDF, DOCX, PPTX or TXT rosters, review and correct extracted student details, and confirm selected records. Individual manual student registration remains available.
+- **Analytics:** role-scoped examination analytics with bar, line, and doughnut/pie visualizations. No pass/fail classification is invented because the system has no configured pass threshold.
+- **Security:** password hashing, CSRF protection, role and class authorization, active-account checks on each request, secure cookie settings in production, audit records, and authenticated upload downloads.
+- **Database:** SQLite for local development and PostgreSQL support for hosted multi-user deployments.
+
+## Important: first installation does not use a default password
+
+The old hard-coded `ADMIN001 / Admin@12345` bootstrap credential has been removed. A new installation creates its first HOD account interactively so no shared default password is shipped in source code.
+
+## Local setup on Windows 10/11
+
+Install Python 3.10 or newer (Python 3.13 is supported). Open PowerShell in the extracted project directory.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Open `.env` and replace `SECRET_KEY` with a long random value. Generate one with:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Copy the generated value into `.env`. For a local installation, keep `APP_ENV=development` and `DATABASE_URL=sqlite:///department_portal.db`.
+
+Initialize the database and create the first HOD account:
+
+```powershell
+flask --app app init-db
+flask --app app bootstrap-admin
+```
+
+Run the development server:
+
+```powershell
+flask --app app run
+```
+
+Open `http://127.0.0.1:5000`. The `/health` endpoint reports whether the application can connect to its configured database.
+
+For a production-like Windows deployment, use Waitress rather than Flask's development server:
+
+```powershell
+waitress-serve --listen=0.0.0.0:8000 wsgi:app
+```
+
+## HOD changes / Super Administrator succession
+
+The Super Administrator is the current HOD. When the HOD changes:
+
+1. The incoming HOD must already have an active professor account. Create it first from **Manage Users → Professors → Add professor**, if necessary.
+2. The current HOD signs in and opens **HOD Handover** in the navigation bar.
+3. Select the incoming HOD's professor account and enter the current HOD's password.
+4. Confirm the handover. The incoming professor account becomes Super Administrator; the outgoing HOD account becomes a professor. Both keep their DNo. and passwords. Existing professor-class mappings and academic records remain attached to their respective accounts.
+5. The outgoing HOD is signed out. The incoming HOD signs in with their existing credentials. The action is recorded in the audit log.
+
+This design avoids hard-coding a person's name or account as the permanent HOD. Only the current Super Administrator can perform a handover. Keep at least one trusted, active Super Administrator account and secure its credentials. If the only HOD account is inaccessible and no configured recovery method works, the authorized server operator can use `flask --app app reset-admin-password --dno HOD_DNO` from the server terminal; this action is audit-logged.
+
+## Local document quiz generation and student import
+
+The quiz generator is a lightweight, rule-based NLP pipeline, not a ChatGPT-class generative model. It extracts document text and uses definition-pattern detection, sentence completion, key-term extraction and source-derived distractors. It is strongest on clear explanatory notes and may return fewer questions than requested when the uploaded content does not contain enough distinct facts. Professors must inspect every question and answer before creating/publishing a test. It does not invent missing facts, and it does not use paid or hosted AI APIs. Scanned/image-only PDFs require OCR/selectable text; legacy `.doc` files require `antiword` installed, while legacy `.ppt` should be saved as `.pptx`.
+
+Bulk student import accepts a header row containing DNo, Name, Course, Year and Section (Password is optional). The preview allows corrections and selection. Existing DNos, duplicate rows, invalid class values and classes outside a professor's assignments are rejected. If no password is supplied, a secure random initial password is generated and displayed during the review step; staff must distribute it securely. Manual registration remains available.
+
+These two workflows use temporary JSON staging files under `instance/document_staging`; they do not introduce database tables or change existing records. Abandoned staging files can be removed during routine maintenance after confirming no active import/review is in progress.
+
+## Hosted deployment (recommended college setup)
+
+For real departmental use, deploy behind HTTPS with **PostgreSQL** and persistent file storage. SQLite is suitable for local testing, not the recommended shared production database for simultaneous departmental usage.
+
+Set these environment variables in the hosting provider's secret/configuration panel:
+
+| Variable | Required | Example / purpose |
+|---|---:|---|
+| `APP_ENV` | Yes | `production` |
+| `SECRET_KEY` | Yes | Random secret with at least 32 characters |
+| `DATABASE_URL` | Yes | PostgreSQL connection URL; `postgres://` is normalized automatically |
+| `UPLOAD_FOLDER` | Yes | Persistent mounted directory, e.g. `/var/data/portal-uploads` |
+| `MAX_CONTENT_LENGTH` | No | Defaults to `16777216` (16 MiB) |
+| `TRUST_PROXY` | If behind trusted proxy | `1` only when the platform terminates HTTPS and forwards trusted proxy headers |
+| `HOST` / `PORT` | Platform-dependent | Usually supplied by the hosting platform |
+
+Build/install command:
+
+```bash
+pip install -r requirements.txt
+flask --app app init-db
+flask --app app bootstrap-admin
+```
+
+Start command for Linux hosting:
+
+```bash
+gunicorn --workers 3 --threads 4 --timeout 120 --bind 0.0.0.0:${PORT:-8000} wsgi:app
+```
+
+The platform must mount a persistent volume for `UPLOAD_FOLDER`; ephemeral container storage can lose student submissions and teaching materials during redeploys. Configure automated PostgreSQL backups and a separate backup policy for uploaded files. Do not commit `.env`, production credentials, database files, or uploaded student work to source control.
+
+## Database backup
+
+For local SQLite development:
+
+```powershell
+flask --app app backup-db
+```
+
+For PostgreSQL, use the hosting provider's managed backup facility or `pg_dump`. Back up the upload directory as well as the database; database metadata alone cannot restore submitted files.
+
+## Existing installation / preserve current records
+
+This distribution intentionally does **not** include the uploaded development database or uploaded documents/images. Those files can contain student accounts, password hashes, academic records, and personal material. Keep your current `instance/department_portal.db` and `uploads/` directory backed up separately. Do not overwrite or delete them while replacing application code. Before upgrading an existing installation, take a database backup and a copy of the upload directory. Run `flask --app app init-db` after copying the updated code; the portal's compatibility update adds the existing nullable resource description field when required. The new document workflows do not add database tables or alter existing academic records.
+
+If you are moving the college from a local SQLite file to PostgreSQL, plan and test a deliberate data migration first; changing `DATABASE_URL` does not copy existing records or files automatically.
+
+## Project layout
+
+```text
+IT_Department_Academic_Portal/
+├── app.py
+├── document_tools.py       # local document extraction and NLP helpers
+├── tests/                  # document-processing unit tests
+├── wsgi.py
+├── requirements.txt
+├── .env.example
+├── README.md
+├── templates/
+├── static/css/style.css
+├── uploads/              # persistent user uploads; initially empty
+├── instance/             # runtime SQLite database; not shipped
+└── backups/              # local database backups; not shipped
+```
+
+## Operational checklist before college-wide launch
+
+- Use PostgreSQL and persistent upload storage for the hosted deployment.
+- Set a unique production `SECRET_KEY`; enable HTTPS at the hosting platform.
+- Create the HOD account using `bootstrap-admin`; remove any test accounts.
+- Create professor accounts and verify their class assignments.
+- Import/create student accounts and distribute initial passwords securely.
+- Test each role using separate accounts, including forbidden cross-class access.
+- Test uploads, downloads, resubmissions, grading, test timing, result release, and HOD handover.
+- Configure database and upload backups and periodically test restoration.
+- Agree with college IT on privacy, retention, access, incident response, and who may view student records.
+
+## Known scope and production considerations
+
+- The app supports BCA and MSc CS with configured year/section lists in `app.py`. Confirm the department's official course/year structure before importing the full student roster.
+- There is no attendance module and no pass/fail threshold in this release.
+- Email/SMS delivery, institutional SSO, and formal data-retention automation are not configured; add these only after the college approves the relevant integrations and policies.
+- Image-only/scanned PDFs are not OCR-processed automatically. Use searchable PDFs or extract the text before upload. Legacy `.doc`/`.ppt` extraction depends on local antiword/LibreOffice availability.
+- The Python files pass syntax compilation, the local NLP/roster helper tests pass, and all Jinja templates parse. Flask route-level integration could not be executed in the build environment because the Flask dependencies were not available offline. Before launch, install `requirements.txt` and run the portal with representative HOD, professor and student accounts. A real production launch still requires testing against the college's actual PostgreSQL instance, HTTPS domain, storage volume, backup process, and representative accounts. No software package can be truthfully certified as “perfect” without that environment-specific acceptance testing.
+
+Run the included document-processing unit tests with:
+
+```powershell
+python -m unittest discover -s tests -v
+```

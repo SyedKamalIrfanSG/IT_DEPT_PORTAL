@@ -1,0 +1,80 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">SECURITY & AUDIT</div>
+        <h2>System activity logs</h2>
+        <p class="text-secondary">
+            Most recent 250 login events and 250 activity records.
+        </p>
+    </div>
+</div>
+
+<div class="panel mb-4">
+    <h5>Login history</h5>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Account</th>
+                    <th>Event</th>
+                    <th>IP address</th>
+                    <th>Date / time (IST)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in login_events %}
+                <tr>
+                    <td>{{ e.login_name }}</td>
+                    <td>{{ e.event }}</td>
+                    <td>{{ e.ip_address }}</td>
+                    <td>
+                        {{ e.created_at.strftime('%d %b %Y %I:%M:%S %p') if e.created_at else '—' }}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" class="text-center text-secondary">
+                        No login events found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <h5>Activity history</h5>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>User ID</th>
+                    <th>Action</th>
+                    <th>Date / time (IST)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in activity %}
+                <tr>
+                    <td>{{ a.user_id or 'System' }}</td>
+                    <td>{{ a.action }}</td>
+                    <td>
+                        {{ a.created_at.strftime('%d %b %Y %I:%M:%S %p') if a.created_at else '—' }}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="3" class="text-center text-secondary">
+                        No activity records found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

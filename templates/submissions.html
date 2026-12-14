@@ -1,0 +1,130 @@
+
+{% extends "base.html" %}
+{% block title %}Assignment Submissions · IT Portal{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ASSIGNMENT REVIEW</div>
+        <h2>{{ assignment.title }} — Submissions</h2>
+        <p class="text-secondary">
+            {{ assignment.course }} · {{ assignment.year }} · {{ assignment.section }}
+        </p>
+    </div>
+
+    <a href="{{ url_for('assignments') }}" class="btn btn-outline-secondary">
+        Back to Works
+    </a>
+</div>
+
+<div class="panel table-responsive">
+    <table class="table align-middle">
+
+        <thead>
+            <tr>
+                <th>Student DNo.</th>
+                <th>Student Name</th>
+                <th>Course</th>
+                <th>Year</th>
+                <th>Section</th>
+                <th>Submitted File</th>
+                <th>Submitted On</th>
+                    <th>Status</th>
+                <th>Marks & Feedback</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for s in submissions %}
+                {% set submitted_late = assignment.due_at and s.submitted_at and s.submitted_at > assignment.due_at %}
+            <tr id="submission-{{ s.id }}">
+                <td><strong>{{ s.student.dno if s.student else 'Unknown' }}</strong></td>
+
+                <td>{{ s.student.name if s.student else 'Unknown' }}</td>
+
+                <td>{{ s.student.course if s.student else '—' }}</td>
+
+                <td>{{ s.student.year if s.student else '—' }}</td>
+
+                <td>{{ s.student.section if s.student else '—' }}</td>
+
+                <td>
+                    <a href="{{ url_for('download_upload', filename=s.filename) }}">
+                        {{ s.original_name }}
+                    </a>
+                </td>
+
+                <td>
+                    {% if s.submitted_at %}
+                        <div>{{ s.submitted_at.strftime('%d %b %Y') }}</div>
+                        <small class="text-secondary">
+                            {{ s.submitted_at.strftime('%I:%M %p') }}
+                        </small>
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if s.marks is not none %}
+                    <span class="badge text-bg-success">Graded</span>
+                    {% if submitted_late %}
+                    <span class="badge text-bg-danger">Late</span>
+                    {% endif %}
+                    {% elif submitted_late %}
+                    <span class="badge text-bg-danger">Late</span>
+                    {% else %}
+                    <span class="badge text-bg-primary">Submitted</span>
+                    {% endif %}
+                </td>
+
+                <td>
+                    <form method="post"
+                          action="{{ url_for('grade_submission', submission_id=s.id) }}">
+
+                        <input type="hidden" name="csrf_token"
+                               value="{{ csrf_token() }}">
+
+                        <input class="form-control form-control-sm mb-2"
+                               name="marks"
+                               type="number"
+                               min="0"
+                                   step="any"
+                                   required
+                               value="{{ s.marks if s.marks is not none else '' }}"
+                               placeholder="Marks">
+
+                            <textarea class="form-control form-control-sm mb-2"
+                                      name="feedback"
+                                      rows="2"
+                                      placeholder="Written feedback">{{ s.feedback or '' }}</textarea>
+
+                        <button class="btn btn-sm btn-primary">
+                            Save
+                        </button>
+                    </form>
+                        {% if s.marks is not none %}
+                        <small class="d-block text-secondary mt-2">
+                            Graded on:
+                            {% set graded_at = grading_dates.get(s.id) %}
+                            {{ graded_at.strftime('%d %b %Y, %I:%M %p') if graded_at else 'Date unavailable' }}
+                        </small>
+                        {% endif %}
+                </td>
+            </tr>
+
+            {% else %}
+            <tr>
+                    <td colspan="9" class="text-center text-secondary py-4">
+                    No submissions yet.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+
+    </table>
+</div>
+
+{% endblock %}
+```

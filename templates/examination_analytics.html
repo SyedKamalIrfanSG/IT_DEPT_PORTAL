@@ -1,0 +1,448 @@
+{% extends "base.html" %}
+{% block title %}Examination Analytics · IT Department Portal{% endblock %}
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">EXAMINATION REPORTS</div>
+        <h2>
+            {% if current_user.role == 'student' %}My Performance
+            {% elif current_user.role == 'professor' %}Class Performance Analytics
+            {% else %}Department Examination Analytics{% endif %}
+        </h2>
+        <p class="text-secondary mb-0">
+            {% if current_user.role == 'student' %}
+            Your released examination history and performance trends.
+            {% elif current_user.role == 'professor' %}
+            Results from your tests in classes assigned to you.
+            {% else %}
+            Department-wide performance across all submitted examination attempts.
+            {% endif %}
+        </p>
+    </div>
+    <a class="btn btn-outline-primary" href="{{ url_for('results') }}">View results</a>
+</div>
+
+{% if current_user.role != 'student' %}
+<div class="alert alert-info" role="status">
+    Pass/fail counts are unavailable because the portal has no configured passing threshold.
+</div>
+{% endif %}
+
+<form class="panel mb-4" method="get" action="{{ url_for('examination_analytics') }}">
+    <div class="row g-3 align-items-end">
+        {% if current_user.role != 'student' %}
+        <div class="col-sm-6 col-xl-2">
+            <label class="form-label" for="analytics-course">Course</label>
+            <select id="analytics-course" name="course" class="form-select">
+                <option value="">All courses</option>
+                {% for course in course_options %}
+                <option value="{{ course }}" {% if filters.course == course %}selected{% endif %}>{{ course }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <label class="form-label" for="analytics-year">Year</label>
+            <select id="analytics-year" name="year" class="form-select">
+                <option value="">All years</option>
+                {% for year in year_options %}
+                <option value="{{ year }}" {% if filters.year == year %}selected{% endif %}>{{ year }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <label class="form-label" for="analytics-section">Section</label>
+            <select id="analytics-section" name="section" class="form-select">
+                <option value="">All sections</option>
+                {% for section in section_options %}
+                <option value="{{ section }}" {% if filters.section == section %}selected{% endif %}>{{ section }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="col-sm-6 col-xl-3">
+            <label class="form-label" for="analytics-subject">Subject</label>
+            <select id="analytics-subject" name="subject" class="form-select">
+                <option value="">All subjects</option>
+                {% for subject in subject_options %}
+                <option value="{{ subject }}" {% if filters.subject == subject %}selected{% endif %}>{{ subject }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <label class="form-label" for="analytics-date-from">Submission date from</label>
+            <input id="analytics-date-from" class="form-control" type="date"
+                   name="date_from" value="{{ filters.date_from }}">
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <label class="form-label" for="analytics-date-to">Submission date to</label>
+            <input id="analytics-date-to" class="form-control" type="date"
+                   name="date_to" value="{{ filters.date_to }}">
+        </div>
+        <div class="col-12 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-funnel me-1" aria-hidden="true"></i>Apply filters
+            </button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('examination_analytics') }}">Clear</a>
+        </div>
+    </div>
+    <p class="small text-secondary mt-3 mb-0">
+        Date filters apply to submitted attempts. The published-tests-without-attempts list is scoped by class and subject.
+    </p>
+</form>
+
+<section class="row g-3 mb-4" aria-label="Examination summary">
+    {% if current_user.role == 'student' %}
+    <div class="col-6 col-xl-3">
+        <div class="panel h-100">
+            <div class="eyebrow">RELEASED TESTS</div>
+            <div class="h3 mb-1">{{ analytics.total_attempts }}</div>
+            <div class="small text-secondary">Tests attempted</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="panel h-100">
+            <div class="eyebrow">AVERAGE</div>
+            <div class="h3 mb-1">{{ '%.1f'|format(analytics.average_percentage) ~ '%' if analytics.average_percentage is not none else '—' }}</div>
+            <div class="small text-secondary">Percentage</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="panel h-100">
+            <div class="eyebrow">HIGHEST SCORE</div>
+            {% if analytics.highest_attempt %}
+            <div class="h3 mb-1">{{ analytics.highest_attempt.score or 0 }} / {{ analytics.highest_attempt.max_score }}</div>
+            <div class="small text-secondary">{{ analytics.highest_attempt.test.title }}</div>
+            {% else %}
+            <div class="h3 mb-1">—</div>
+            <div class="small text-secondary">No released scores</div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="panel h-100">
+            <div class="eyebrow">SUBJECTS</div>
+            <div class="h3 mb-1">{{ analytics.subject_count }}</div>
+            <div class="small text-secondary">With released results</div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-6 col-xl-2">
+        <div class="panel h-100">
+            <div class="eyebrow">{{ 'TESTS CONDUCTED' if current_user.role == 'professor' else 'TESTS IN SCOPE' }}</div>
+            <div class="h3 mb-1">{{ analytics.tests_conducted if current_user.role == 'professor' else analytics.tests_in_scope }}</div>
+            <div class="small text-secondary">
+                {{ 'With submitted attempts' if current_user.role == 'professor' else 'Matching selected filters' }}
+            </div>
+        </div>
+    </div>
+    {% if current_user.role == 'superadmin' %}
+    <div class="col-6 col-xl-2">
+        <div class="panel h-100">
+            <div class="eyebrow">TESTS CONDUCTED</div>
+            <div class="h3 mb-1">{{ analytics.tests_conducted }}</div>
+            <div class="small text-secondary">With submitted attempts</div>
+        </div>
+    </div>
+    {% endif %}
+    <div class="col-6 col-xl-2">
+        <div class="panel h-100">
+            <div class="eyebrow">STUDENTS</div>
+            <div class="h3 mb-1">{{ analytics.students_attempted }}</div>
+            <div class="small text-secondary">Unique students with attempts</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-2">
+        <div class="panel h-100">
+            <div class="eyebrow">AVERAGE MARKS</div>
+            <div class="h3 mb-1">{{ '%.1f'|format(analytics.average_marks) if analytics.average_marks is not none else '—' }}</div>
+            <div class="small text-secondary">Per submitted attempt</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-2">
+        <div class="panel h-100">
+            <div class="eyebrow">AVERAGE PERCENTAGE</div>
+            <div class="h3 mb-1">{{ '%.1f'|format(analytics.average_percentage) ~ '%' if analytics.average_percentage is not none else '—' }}</div>
+            <div class="small text-secondary">Across valid scores</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-2">
+        <div class="panel h-100">
+            <div class="eyebrow">SUBMITTED ATTEMPTS</div>
+            <div class="h3 mb-1">{{ analytics.total_attempts }}</div>
+            <div class="small text-secondary">Included in this report</div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+{% if current_user.role != 'student' %}
+<section class="row g-3 mb-4" aria-label="Score range">
+    <div class="col-md-6">
+        <div class="panel h-100">
+            <div class="eyebrow">HIGHEST SCORE</div>
+            {% if analytics.highest_attempt %}
+            <div class="h4 mb-1">
+                {{ analytics.highest_attempt.score or 0 }} / {{ analytics.highest_attempt.max_score }}
+                <span class="small text-secondary">
+                    ({{ '%.1f'|format(percentages[analytics.highest_attempt.id]) }}%)
+                </span>
+            </div>
+            <div class="small text-secondary">{{ analytics.highest_attempt.test.title }}</div>
+            {% else %}
+            <div class="text-secondary">No valid scores in this report.</div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="panel h-100">
+            <div class="eyebrow">LOWEST SCORE</div>
+            {% if analytics.lowest_attempt %}
+            <div class="h4 mb-1">
+                {{ analytics.lowest_attempt.score or 0 }} / {{ analytics.lowest_attempt.max_score }}
+                <span class="small text-secondary">
+                    ({{ '%.1f'|format(percentages[analytics.lowest_attempt.id]) }}%)
+                </span>
+            </div>
+            <div class="small text-secondary">{{ analytics.lowest_attempt.test.title }}</div>
+            {% else %}
+            <div class="text-secondary">No valid scores in this report.</div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if current_user.role == 'student' %}
+<section class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-head">
+                <h3 class="h5 mb-0">Subject-wise performance</h3>
+            </div>
+            <canvas id="student-subject-chart" aria-label="Average released percentage by subject"></canvas>
+            <div class="analytics-secondary-chart"><h4 class="h6">Subject performance distribution</h4><canvas id="student-subject-pie" aria-label="Subject performance distribution pie chart"></canvas></div>
+            {% for item in subject_performance %}
+            <div class="d-flex justify-content-between border-bottom py-2">
+                <span>{{ item.label }} <span class="small text-secondary">({{ item.attempt_count }} tests)</span></span>
+                <strong>{{ '%.1f'|format(item.average_percentage) }}%</strong>
+            </div>
+            {% else %}
+            <div class="text-secondary">No released subject results are available.</div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-head">
+                <h3 class="h5 mb-0">Improvement across tests</h3>
+            </div>
+            <canvas id="student-improvement-chart" aria-label="Released test scores in submission order"></canvas>
+            <p class="small text-secondary mb-0">Tests are shown in submission order. Only released results are included.</p>
+        </div>
+    </div>
+</section>
+
+<section class="panel mb-4">
+    <div class="panel-head">
+        <div>
+            <div class="eyebrow">PERSONAL HISTORY</div>
+            <h3 class="h5 mb-0">Released test results</h3>
+        </div>
+        <span class="badge text-bg-light">{{ attempts|length }} result{{ 's' if attempts|length != 1 else '' }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr><th>Test</th><th>Subject</th><th>Score</th><th>Percentage</th><th>Submitted</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                {% for attempt in attempts|reverse %}
+                <tr>
+                    <td>{{ attempt.test.title }}</td>
+                    <td>{{ attempt.test.subject or 'General' }}</td>
+                    <td>{{ attempt.score or 0 }} / {{ attempt.max_score }}</td>
+                    <td>{{ '%.1f'|format(percentages[attempt.id]) ~ '%' if attempt.id in percentages else 'N/A' }}</td>
+                    <td>{{ attempt.submitted_at.strftime('%d %b %Y, %I:%M %p') if attempt.submitted_at else 'Date unavailable' }}</td>
+                    <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('result_detail', attempt_id=attempt.id) }}">View</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-secondary py-4">No released results match the selected filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% elif current_user.role == 'professor' %}
+<section class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h3 class="h5 mb-0">Class-wise performance</h3></div>
+            <canvas id="professor-class-chart" aria-label="Average percentage by assigned class"></canvas>
+            <div class="analytics-secondary-chart"><h4 class="h6">Class average trend</h4><canvas id="professor-class-line" aria-label="Line chart of average percentage by assigned class"></canvas></div>
+            <div class="analytics-secondary-chart"><h4 class="h6">Class performance distribution</h4><canvas id="professor-class-pie" aria-label="Class performance distribution pie chart"></canvas></div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Assigned class</th><th>Attempts</th><th>Students</th><th>Average</th></tr></thead>
+                    <tbody>
+                        {% for item in class_performance %}
+                        <tr>
+                            <td>{{ item.label }}</td>
+                            <td>{{ item.attempt_count }}</td>
+                            <td>{{ item.student_count }}</td>
+                            <td>{{ '%.1f'|format(item.average_percentage) }}%</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-secondary py-3">No class performance data.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h3 class="h5 mb-0">Question-wise accuracy</h3></div>
+            <canvas id="professor-question-chart" aria-label="Correct response percentage by question"></canvas>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Test / Question</th><th>Responses</th><th>Correct</th><th>Accuracy</th></tr></thead>
+                    <tbody>
+                        {% for item in question_performance %}
+                        <tr>
+                            <td><strong>{{ item.test_title }}</strong><div class="small text-secondary">{{ item.prompt }}</div></td>
+                            <td>{{ item.response_count }}</td>
+                            <td>{{ item.correct_count }}</td>
+                            <td>{{ '%.1f'|format(item.accuracy) }}%</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-secondary py-3">No submitted answer data for these filters.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="panel mb-4">
+    <div class="panel-head">
+        <div>
+            <div class="eyebrow">FOLLOW UP</div>
+            <h3 class="h5 mb-0">Students without an attempt on published tests</h3>
+        </div>
+        <span class="badge text-bg-light">{{ unattempted_students|length }} student-test record{{ 's' if unattempted_students|length != 1 else '' }}</span>
+    </div>
+    <p class="small text-secondary">Only your published tests in assigned classes are included. An in-progress attempt counts as an attempt.</p>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Student</th><th>DNo.</th><th>Class</th><th>Test</th><th>Subject</th></tr></thead>
+            <tbody>
+                {% for item in unattempted_students %}
+                <tr>
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.dno }}</td>
+                    <td>{{ item.course }} · {{ item.year }} · {{ item.section }}</td>
+                    <td>{{ item.title }}</td>
+                    <td>{{ item.subject }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-secondary py-4">All students in scope have started the published tests, or there are no matching published tests.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% else %}
+<section class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h3 class="h5 mb-0">Course-wise average percentage</h3></div>
+            <canvas id="admin-course-chart" aria-label="Average percentage by course"></canvas>
+            <div class="analytics-secondary-chart"><h4 class="h6">Course performance distribution</h4><canvas id="admin-course-pie" aria-label="Course performance distribution pie chart"></canvas></div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Course</th><th>Attempts</th><th>Students</th><th>Average</th></tr></thead>
+                    <tbody>
+                        {% for item in course_performance %}
+                        <tr><td>{{ item.label }}</td><td>{{ item.attempt_count }}</td><td>{{ item.student_count }}</td><td>{{ '%.1f'|format(item.average_percentage) }}%</td></tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-secondary py-3">No course performance data.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h3 class="h5 mb-0">Year-wise average percentage</h3></div>
+            <canvas id="admin-year-chart" aria-label="Average percentage by academic year"></canvas>
+            <div class="analytics-secondary-chart"><h4 class="h6">Year-wise performance trend</h4><canvas id="admin-year-line" aria-label="Line chart of year-wise average percentage"></canvas></div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Academic year</th><th>Attempts</th><th>Students</th><th>Average</th></tr></thead>
+                    <tbody>
+                        {% for item in year_performance %}
+                        <tr><td>{{ item.label }}</td><td>{{ item.attempt_count }}</td><td>{{ item.student_count }}</td><td>{{ '%.1f'|format(item.average_percentage) }}%</td></tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-secondary py-3">No year performance data.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        const chartData = {{ chart_data|tojson }};
+        const chartSpecs = [
+            { id: 'student-subject-chart', key: 'student_subject', label: 'Average percentage', type: 'bar' },
+            { id: 'student-improvement-chart', key: 'student_improvement', label: 'Percentage', type: 'line' },
+            { id: 'student-subject-pie', key: 'student_subject', label: 'Average percentage', type: 'doughnut' },
+            { id: 'professor-class-chart', key: 'professor_class', label: 'Average percentage', type: 'bar' },
+            { id: 'professor-question-chart', key: 'professor_question', label: 'Correct responses', type: 'bar' },
+            { id: 'professor-class-line', key: 'professor_class', label: 'Average percentage', type: 'line' },
+            { id: 'professor-class-pie', key: 'professor_class', label: 'Average percentage', type: 'doughnut' },
+            { id: 'admin-course-chart', key: 'admin_course', label: 'Average percentage', type: 'bar' },
+            { id: 'admin-year-chart', key: 'admin_year', label: 'Average percentage', type: 'bar' },
+            { id: 'admin-course-pie', key: 'admin_course', label: 'Average percentage', type: 'doughnut' },
+            { id: 'admin-year-line', key: 'admin_year', label: 'Average percentage', type: 'line' }
+        ];
+        const palette = ['#315efb', '#17a2b8', '#6f42c1', '#20a16b', '#f0a22e', '#d95775', '#54708f'];
+        chartSpecs.forEach(function (spec) {
+            const canvas = document.getElementById(spec.id);
+            const data = chartData[spec.key];
+            if (!canvas || !data || !data.labels || !data.labels.length || typeof Chart === 'undefined') return;
+            const isCircular = spec.type === 'doughnut';
+            new Chart(canvas, {
+                type: spec.type,
+                data: { labels: data.labels, datasets: [{
+                    label: spec.label, data: data.values,
+                    backgroundColor: isCircular ? palette : 'rgba(49, 94, 251, 0.72)',
+                    borderColor: isCircular ? '#ffffff' : '#315efb',
+                    borderWidth: isCircular ? 2 : 2,
+                    tension: 0.28, fill: spec.type === 'line'
+                }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: isCircular ? {} : { y: { beginAtZero: true, suggestedMax: 100, title: { display: true, text: 'Percent' } } },
+                    plugins: { legend: { display: isCircular, position: 'bottom' } }
+                }
+            });
+        });
+    })();
+</script>
+<style>
+    .panel canvas { display:block; width:100%; height:260px; margin-bottom:1rem; }
+    .analytics-secondary-chart { margin: 1rem 0 1.25rem; padding-top: 1rem; border-top: 1px solid #e1e8f2; }
+    .analytics-secondary-chart canvas { max-width: 360px; margin-inline: auto; }
+</style>
+
+{% endblock %}

@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Results · IT Department Portal{% endblock %}
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ASSESSMENT RECORDS</div>
+        <h2>{{ 'My results' if current_user.role == 'student' else 'Examination results' }}</h2>
+        <p class="text-secondary mb-0">
+            {{ 'Review your released examination performance.' if current_user.role == 'student' else 'Review submitted attempts and examination performance.' }}
+        </p>
+    </div>
+    <a class="btn btn-outline-primary" href="{{ url_for('examination_analytics') }}">Performance analytics</a>
+</div>
+
+{% if current_user.role == 'student' %}
+<div class="alert alert-info" role="status">
+    Only results released by your professor are shown here.
+    {% if hidden_result_count %}
+    <strong>{{ hidden_result_count }} submitted result{{ 's' if hidden_result_count != 1 else '' }} awaiting release.</strong>
+    {% else %}
+    There are no submitted results awaiting release.
+    {% endif %}
+</div>
+{% endif %}
+
+<section class="row g-3 mb-4" aria-label="Examination performance summary">
+    <div class="col-6 col-xl">
+        <div class="panel h-100">
+            <div class="eyebrow">SUBMITTED</div>
+            <div class="h3 mb-1">{{ analytics.total_attempts }}</div>
+            <div class="small text-secondary">Tests attempted</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="panel h-100">
+            <div class="eyebrow">AVERAGE</div>
+            <div class="h3 mb-1">
+                {{ '%.1f'|format(analytics.average_percentage) ~ '%' if analytics.average_percentage is not none else '—' }}
+            </div>
+            <div class="small text-secondary">Percentage across valid scores</div>
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="panel h-100">
+            <div class="eyebrow">HIGHEST SCORE</div>
+            {% if analytics.highest_attempt %}
+            <div class="h3 mb-1">{{ analytics.highest_attempt.score or 0 }} / {{ analytics.highest_attempt.max_score }}</div>
+            <div class="small text-secondary">
+                {{ analytics.highest_attempt.test.title }} · {{ '%.1f'|format(percentages[analytics.highest_attempt.id]) }}%
+            </div>
+            {% else %}
+            <div class="h3 mb-1">—</div>
+            <div class="small text-secondary">No valid scores</div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-6 col-xl">
+        <div class="panel h-100">
+            <div class="eyebrow">LOWEST SCORE</div>
+            {% if analytics.lowest_attempt %}
+            <div class="h3 mb-1">{{ analytics.lowest_attempt.score or 0 }} / {{ analytics.lowest_attempt.max_score }}</div>
+            <div class="small text-secondary">
+                {{ analytics.lowest_attempt.test.title }} · {{ '%.1f'|format(percentages[analytics.lowest_attempt.id]) }}%
+            </div>
+            {% else %}
+            <div class="h3 mb-1">—</div>
+            <div class="small text-secondary">No valid scores</div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-12 col-xl">
+        <div class="panel h-100">
+            <div class="eyebrow">PASS / FAIL</div>
+            <div class="h5 mb-1">Not configured</div>
+            <div class="small text-secondary">No passing threshold is defined for tests.</div>
+        </div>
+    </div>
+</section>
+
+<section class="panel mb-4" aria-labelledby="performance-chart-heading">
+    <div class="panel-head">
+        <div>
+            <div class="eyebrow">PERFORMANCE OVERVIEW</div>
+            <h3 id="performance-chart-heading" class="h5 mb-0">
+                {{ 'Your test performance' if current_user.role == 'student' else 'Average percentage by test' }}
+            </h3>
+        </div>
+    </div>
+    {% for item in performance_chart %}
+    <div class="mb-3">
+        <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+            <strong class="text-truncate">{{ item.title }}</strong>
+            <span class="small text-secondary text-nowrap">
+                {{ '%.1f'|format(item.percentage) }}% · {{ item.detail }}
+            </span>
+        </div>
+        <div class="progress" role="progressbar"
+             aria-label="{{ item.title }} performance"
+             aria-valuenow="{{ item.bar_width|round(0)|int }}"
+             aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-primary" style="width: {{ item.bar_width }}%"></div>
+        </div>
+    </div>
+    {% else %}
+    <div class="text-secondary">There is not enough score data to draw a performance chart.</div>
+    {% endfor %}
+</section>
+
+{% if current_user.role != 'student' %}
+<form class="panel mb-4" method="get" action="{{ url_for('results') }}">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-6 col-xl-3">
+            <label class="form-label" for="results-search">Student name or DNo.</label>
+            <input id="results-search" class="form-control" type="search" name="q"
+                   value="{{ filters.search }}" placeholder="Search students">
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <label class="form-label" for="results-course">Course</label>
+            <select id="results-course" class="form-select" name="course">
+                <option value="">All courses</option>
+                {% for course in course_options %}
+                <option value="{{ course }}" {% if filters.course == course %}selected{% endif %}>{{ course }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <label class="form-label" for="results-year">Year</label>
+            <select id="results-year" class="form-select" name="year">
+                <option value="">All years</option>
+                {% for year in year_options %}
+                <option value="{{ year }}" {% if filters.year == year %}selected{% endif %}>{{ year }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-1">
+            <label class="form-label" for="results-section">Section</label>
+            <select id="results-section" class="form-select" name="section">
+                <option value="">All</option>
+                {% for section in section_options %}
+                <option value="{{ section }}" {% if filters.section == section %}selected{% endif %}>{{ section }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6 col-xl-2">
+            <label class="form-label" for="results-test">Test</label>
+            <select id="results-test" class="form-select" name="test_id">
+                <option value="">All tests</option>
+                {% for test in test_options %}
+                <option value="{{ test.id }}" {% if filters.test_id == test.id|string %}selected{% endif %}>
+                    {{ test.title }} · {{ test.subject }} · {{ test.course }} · {{ test.year }} · {{ test.section }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6 col-xl-2">
+            <label class="form-label" for="results-sort">Sort by</label>
+            <select id="results-sort" class="form-select" name="sort">
+                <option value="submitted_desc" {% if filters.sort == 'submitted_desc' %}selected{% endif %}>Newest submission</option>
+                <option value="submitted_asc" {% if filters.sort == 'submitted_asc' %}selected{% endif %}>Oldest submission</option>
+                <option value="score_desc" {% if filters.sort == 'score_desc' %}selected{% endif %}>Score: highest first</option>
+                <option value="score_asc" {% if filters.sort == 'score_asc' %}selected{% endif %}>Score: lowest first</option>
+                <option value="student_asc" {% if filters.sort == 'student_asc' %}selected{% endif %}>Student: A–Z</option>
+                <option value="student_desc" {% if filters.sort == 'student_desc' %}selected{% endif %}>Student: Z–A</option>
+            </select>
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">
+                <i class="bi bi-funnel me-1" aria-hidden="true"></i>Apply filters
+            </button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('results') }}">Clear</a>
+        </div>
+    </div>
+</form>
+{% endif %}
+
+<div class="panel">
+    <div class="panel-head">
+        <div>
+            <div class="eyebrow">SUBMITTED ATTEMPTS</div>
+            <h3 class="h5 mb-0">Results</h3>
+        </div>
+        <span class="badge text-bg-light">{{ attempts|length }} record{{ 's' if attempts|length != 1 else '' }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">Test</th>
+                    <th scope="col">Subject</th>
+                    {% if current_user.role == 'professor' %}
+                    <th scope="col">DNo.</th>
+                    {% endif %}
+                    {% if current_user.role != 'student' %}
+                    <th scope="col">Student</th>
+                    <th scope="col">Course</th>
+                    <th scope="col">Year</th>
+                    <th scope="col">Section</th>
+                    {% endif %}
+                    <th scope="col">Score</th>
+                    <th scope="col">Percentage</th>
+                    <th scope="col">Submitted (IST)</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for attempt in attempts %}
+                <tr>
+                    <td><strong>{{ attempt.test.title }}</strong></td>
+                    <td>{{ attempt.test.subject }}</td>
+                    {% if current_user.role == 'professor' %}
+                    <td>{{ attempt.student.dno }}</td>
+                    {% endif %}
+                    {% if current_user.role != 'student' %}
+                    <td>{{ attempt.student.name }}</td>
+                    <td>{{ attempt.student.course or '—' }}</td>
+                    <td>{{ attempt.student.year or '—' }}</td>
+                    <td>{{ attempt.student.section or '—' }}</td>
+                    {% endif %}
+                    <td><strong>{{ attempt.score or 0 }} / {{ attempt.max_score }}</strong></td>
+                    <td>
+                        {% if attempt.id in percentages %}
+                        {{ '%.1f'|format(percentages[attempt.id]) }}%
+                        {% else %}
+                        <span class="text-secondary">N/A</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ attempt.submitted_at.strftime('%d %b %Y, %I:%M %p') if attempt.submitted_at else 'Date unavailable' }}</td>
+                    <td>
+                        <a class="btn btn-sm btn-outline-primary"
+                           href="{{ url_for('result_detail', attempt_id=attempt.id) }}">View</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="{{ 11 if current_user.role == 'professor' else (10 if current_user.role == 'superadmin' else 6) }}"
+                        class="text-secondary text-center py-4">
+                        {% if current_user.role == 'student' and hidden_result_count %}
+                        No results have been released yet. Check back after your professor releases them.
+                        {% else %}
+                        No submitted results match these filters.
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

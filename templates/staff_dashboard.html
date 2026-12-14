@@ -1,0 +1,603 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Professor Dashboard' if current_user.role == 'professor' else 'Dashboard' }} · IT Department Portal{% endblock %}
+
+{% block content %}
+{% if current_user.role == 'professor' %}
+<section class="dashboard-welcome professor-dashboard-welcome panel mb-4">
+    <div>
+        <div class="eyebrow">FACULTY WORKSPACE</div>
+        <h1>Welcome back, {% if current_user.name[:3]|lower == 'dr.' %}{{ current_user.name }}{% else %}Dr. {{ current_user.name }}{% endif %}</h1>
+        <p class="text-secondary mb-3">Here's an overview of your academic activities.</p>
+        <div class="student-identity">
+            <span><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>{{ dashboard_date }}</span>
+        </div>
+    </div>
+    <div class="dashboard-welcome-mark" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></div>
+</section>
+
+<section aria-label="Professor statistics" class="row g-3 mb-4">
+    {% for label, value, icon in [
+        ('Assigned Classes', stats.assigned_classes, 'bi-easel2'),
+        ('Total Students', stats.students, 'bi-people'),
+        ('Tests Created', stats.tests, 'bi-journal-check'),
+        ('Assignments Given', stats.assignments, 'bi-clipboard-check'),
+        ('Resources Uploaded', stats.resources, 'bi-folder2-open'),
+        ('Pending Submissions', stats.pending_submissions, 'bi-hourglass-split'),
+        ('Total Submissions', stats.total_submissions, 'bi-inbox'),
+        ('Graded Submissions', stats.graded_submissions, 'bi-check2-square')
+    ] %}
+    <div class="col-6 col-lg-4 col-xxl-3">
+        <div class="stat-card dashboard-stat professor-stat-card">
+            <div class="professor-stat-icon" aria-hidden="true"><i class="bi {{ icon }}"></i></div>
+            <div class="stat-number">{{ value }}</div>
+            <div class="stat-label">{{ label }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</section>
+
+<section class="mb-4" aria-labelledby="assigned-classes-heading">
+    <div class="panel">
+        <div class="panel-head">
+            <div>
+                <div class="eyebrow">YOUR TEACHING LOAD</div>
+                <h2 id="assigned-classes-heading">Assigned Classes</h2>
+            </div>
+        </div>
+        <div class="row g-3">
+            {% for class in assigned_classes %}
+            <div class="col-sm-6 col-xl-4">
+                <article class="faculty-class-card professor-class-card">
+                    <div class="professor-class-icon" aria-hidden="true"><i class="bi bi-building"></i></div>
+                    <div class="eyebrow">{{ class.course }}</div>
+                    <h3>{{ class.year }} · Section {{ class.section }}</h3>
+                    <p class="text-secondary mb-3">
+                        <i class="bi bi-people me-1" aria-hidden="true"></i>
+                        {{ class.student_count }} students
+                    </p>
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="{{ url_for('manage_users', role='student', course=class.course, year=class.year, section=class.section) }}">
+                        View class students
+                    </a>
+                </article>
+            </div>
+            {% else %}
+            <div class="col-12">
+                <div class="dashboard-empty">
+                    <strong>No classes assigned</strong>
+                    <p class="mb-0">Contact the Super Admin to be assigned a class.</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="mb-4" aria-labelledby="academic-events-heading">
+    <div class="panel professor-dashboard-panel">
+        <div class="panel-head">
+            <div>
+                <div class="eyebrow">ACADEMIC SCHEDULE</div>
+                <h2 id="academic-events-heading">Upcoming Events</h2>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('academic_calendar') }}">View calendar</a>
+                <a class="btn btn-sm btn-primary" href="{{ url_for('create_academic_event') }}">Create event</a>
+            </div>
+        </div>
+        {% for event in upcoming_events %}
+        {% set category_color = {'examination': 'danger', 'seminar': 'primary', 'workshop': 'success', 'holiday': 'warning', 'department_event': 'info'}.get(event.category, 'secondary') %}
+        <article class="dashboard-item professor-activity-row">
+            <div class="professor-activity-icon" aria-hidden="true">
+                <i class="bi bi-calendar-event"></i>
+            </div>
+            <div class="dashboard-item-main">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h3>{{ event.title }}</h3>
+                    <span class="badge text-bg-{{ category_color }}">{{ event.category.replace('_', ' ')|title }}</span>
+                </div>
+                <p class="small text-secondary mb-0">
+                    {{ event.event_date.strftime('%a, %d %b %Y') }}
+                    {% if event.start_time and event.end_time %}
+                    · {{ event.start_time.strftime('%I:%M %p') }}–{{ event.end_time.strftime('%I:%M %p') }} IST
+                    {% else %}
+                    · All day
+                    {% endif %}
+                    <span class="mx-1">·</span>
+                    {{ 'Department-wide' if not event.course else event.course ~ ' · ' ~ event.year ~ ' · Section ' ~ event.section }}
+                </p>
+            </div>
+            <a class="btn btn-sm btn-outline-primary dashboard-item-action"
+               href="{{ url_for('academic_event_detail', event_id=event.id) }}">Details</a>
+        </article>
+        {% else %}
+        <div class="dashboard-empty professor-empty-state">
+            <strong>No upcoming events</strong>
+            <p class="mb-0">Department events and events for your assigned classes will appear here.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<div class="row g-4 mb-4">
+    <section class="col-lg-6" aria-labelledby="recent-tests-heading">
+        <div class="panel h-100 professor-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">ASSESSMENTS</div>
+                    <h2 id="recent-tests-heading">Recent Tests</h2>
+                </div>
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('tests') }}">View all tests</a>
+            </div>
+            {% for test in recent_tests %}
+            <article class="professor-record">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <h3>{{ test.title }}</h3>
+                    <span class="badge {{ 'text-bg-success' if test.published else 'text-bg-secondary' }}">
+                        {{ 'Published' if test.published else 'Draft' }}
+                    </span>
+                </div>
+                <p class="small text-secondary mb-2">
+                    <strong class="text-body">{{ test.subject }}</strong>
+                    <span class="mx-1">·</span>{{ test.course }} · {{ test.year }} · Section {{ test.section }}
+                </p>
+                <p class="small text-secondary mb-0">
+                    <i class="bi bi-clock me-1" aria-hidden="true"></i>
+                    Created {{ test.created_at.strftime('%d %b %Y, %I:%M %p') if test.created_at else 'Date unavailable' }}
+                </p>
+                <a class="small d-inline-block mt-2" href="{{ url_for('results') }}">View results</a>
+            </article>
+            {% else %}
+            <div class="dashboard-empty professor-empty-state">
+                <strong>No tests created yet</strong>
+                <p class="mb-0">Tests you create for assigned classes will appear here.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="col-lg-6" aria-labelledby="recent-assignments-heading">
+        <div class="panel h-100 professor-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">COURSEWORK</div>
+                    <h2 id="recent-assignments-heading">Recent Assignments</h2>
+                </div>
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('assignments') }}">View all</a>
+            </div>
+            {% for assignment in recent_assignments %}
+            {% set pending = pending_counts.get(assignment.id, 0) %}
+            {% set submitted = submission_counts.get(assignment.id, 0) %}
+            {% set graded = submitted - pending %}
+            <article class="professor-record">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <h3>{{ assignment.title }}</h3>
+                    <span class="badge text-bg-light">{{ submitted }} submissions</span>
+                </div>
+                <p class="small text-secondary mb-2">
+                    {{ assignment.course }} · {{ assignment.year }} · Section {{ assignment.section }}
+                </p>
+                <div class="professor-assignment-meta">
+                    <span class="small text-secondary">
+                        <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
+                        Due {{ assignment.due_at.strftime('%d %b %Y, %I:%M %p') if assignment.due_at else 'No deadline' }}
+                    </span>
+                    <span class="badge {{ 'text-bg-warning' if pending else 'text-bg-success' }}">
+                        {{ pending }} awaiting grading
+                    </span>
+                    <span class="badge text-bg-success">
+                        {{ graded }} graded
+                    </span>
+                </div>
+                <a class="btn btn-sm btn-outline-primary mt-3"
+                   href="{{ url_for('view_submissions', assignment_id=assignment.id) }}">View Submissions</a>
+            </article>
+            {% else %}
+            <div class="dashboard-empty professor-empty-state">
+                <strong>No assignments created yet</strong>
+                <p class="mb-0">Assignments you publish for your classes will appear here.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+
+<section class="mb-4" aria-labelledby="pending-evaluation-heading">
+    <div class="panel professor-dashboard-panel">
+        <div class="panel-head">
+            <div>
+                <div class="eyebrow">NEEDS YOUR ATTENTION</div>
+                <h2 id="pending-evaluation-heading">Pending Submissions</h2>
+            </div>
+            <span class="badge text-bg-warning">{{ stats.pending_submissions }} awaiting grading</span>
+        </div>
+        {% for submission in pending_submissions %}
+        <article class="dashboard-item professor-pending-row">
+            <div class="dashboard-item-main">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <h3>{{ submission.student.name }}</h3>
+                    <span class="badge text-bg-warning">Awaiting grading</span>
+                </div>
+                <p class="small text-secondary mb-1">
+                    DNo. <strong class="text-body">{{ submission.student.dno }}</strong>
+                    <span class="mx-1">·</span>{{ submission.assignment.title }}
+                </p>
+                <p class="small text-secondary mb-0">
+                    <i class="bi bi-clock me-1" aria-hidden="true"></i>
+                    Submitted {{ submission.submitted_at.strftime('%d %b %Y, %I:%M %p') if submission.submitted_at else 'Date unavailable' }}
+                </p>
+            </div>
+            <a class="btn btn-sm btn-primary dashboard-item-action"
+               href="{{ url_for('view_submissions', assignment_id=submission.assignment_id) }}#submission-{{ submission.id }}">
+                <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Review and grade
+            </a>
+        </article>
+        {% else %}
+        <div class="dashboard-empty professor-empty-state">
+            <strong>All caught up</strong>
+            <p class="mb-0">No submissions are currently waiting for grading.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="mb-4" aria-labelledby="recent-activity-heading">
+    <div class="panel professor-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">YOUR LATEST UPDATES</div>
+                    <h2 id="recent-activity-heading">Recent Activity</h2>
+                </div>
+            </div>
+            {% for activity in recent_activity %}
+            <article class="dashboard-item professor-activity-row">
+                <div class="professor-activity-icon" aria-hidden="true">
+                    {% if activity.kind == 'Test' %}
+                    <i class="bi bi-journal-check"></i>
+                    {% elif activity.kind == 'Assignment' %}
+                    <i class="bi bi-clipboard-check"></i>
+                    {% else %}
+                    <i class="bi bi-cloud-arrow-up"></i>
+                    {% endif %}
+                </div>
+                <div class="dashboard-item-main">
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <h3>{{ activity.title }}</h3>
+                        <span class="badge text-bg-light">
+                            {% if activity.kind == 'Test' %}Test created
+                            {% elif activity.kind == 'Assignment' %}Assignment created
+                            {% else %}Resource uploaded{% endif %}
+                        </span>
+                    </div>
+                    <p class="small text-secondary mb-0">{{ activity.detail }}</p>
+                    <p class="small text-secondary mb-0">
+                        {{ activity.created_at.strftime('%d %b %Y, %I:%M %p') if activity.created_at else 'Date unavailable' }}
+                    </p>
+                </div>
+                <a class="btn btn-sm btn-outline-primary dashboard-item-action"
+                   href="{{ activity.url }}">Open</a>
+            </article>
+            {% else %}
+            <div class="dashboard-empty professor-empty-state">
+                <strong>No recent activity</strong>
+                <p class="mb-0">Tests, assignments and resources you create will appear here.</p>
+            </div>
+            {% endfor %}
+</div>
+</section>
+
+<section class="mb-4" aria-labelledby="recent-announcements-heading">
+    <div class="panel professor-dashboard-panel">
+        <div class="panel-head">
+            <div>
+                <div class="eyebrow">CLASS UPDATES</div>
+                <h2 id="recent-announcements-heading">Recent Announcements</h2>
+            </div>
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('announcements') }}">View all</a>
+        </div>
+        {% for announcement in recent_announcements %}
+        <article class="dashboard-item professor-activity-row">
+            <div class="professor-activity-icon" aria-hidden="true">
+                <i class="bi bi-megaphone"></i>
+            </div>
+            <div class="dashboard-item-main">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <h3>{{ announcement.title }}</h3>
+                    <span class="badge text-bg-info">
+                        {{ 'Department-wide' if not announcement.course else announcement.course ~ ' · ' ~ announcement.year ~ ' · ' ~ announcement.section }}
+                    </span>
+                </div>
+                <p class="small text-secondary mb-1 announcement-message">
+                    {{ announcement.body[:220] }}{% if announcement.body|length > 220 %}...{% endif %}
+                </p>
+                <p class="small text-secondary mb-0">
+                    {{ announcement.creator.name if announcement.creator else 'Unknown author' }}
+                    <span class="mx-1">·</span>
+                    {{ announcement.created_at.strftime('%d %b %Y, %I:%M %p') if announcement.created_at else 'Date unavailable' }}
+                </p>
+            </div>
+        </article>
+        {% else %}
+        <div class="dashboard-empty professor-empty-state">
+            <strong>No recent announcements</strong>
+            <p class="mb-0">Department and assigned-class updates will appear here.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<div class="row g-4">
+    <section class="col-lg-6" aria-labelledby="quick-actions-heading">
+        <div class="panel h-100 professor-quick-actions-panel">
+            <div class="panel-head">
+                <h2 id="quick-actions-heading">Quick actions</h2>
+            </div>
+            <div class="row g-2">
+                {% for title, description, link in [
+                    ('Create Test', 'Create an assessment for an assigned class.', url_for('create_test')),
+                    ('Assign Homework', 'Publish an assignment for your class.', url_for('create_assignment')),
+                    ('Upload Resource', 'Share notes, study material, or syllabus with a class.', url_for('upload_resource')),
+                    ('Upload notes', 'Share class notes.', url_for('upload_resource', category='note')),
+                    ('Upload study material', 'Share study material with a class.', url_for('upload_resource', category='material')),
+                    ('Post announcement', 'Publish a notice to an assigned class.', url_for('create_announcement')),
+                    ('View Results', 'Review results for your tests.', url_for('results'))
+                ] %}
+                <div class="col-sm-6">
+                    <a class="action-card dashboard-quick-action professor-quick-action text-decoration-none" href="{{ link }}">
+                        <h5>{{ title }} ↗</h5>
+                        <p>{{ description }}</p>
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+
+{% else %}
+<section class="dashboard-welcome panel mb-4">
+    <div>
+        <div class="eyebrow">DEPARTMENT ADMINISTRATION</div>
+        <h1>Welcome, {{ current_user.name }}</h1>
+        <p class="text-secondary mb-2">Oversee academic activity and department accounts from one place.</p>
+        <span class="small text-secondary">{{ dashboard_date }}</span>
+    </div>
+    <div class="dashboard-welcome-mark" aria-hidden="true">IT</div>
+</section>
+
+<section aria-label="Department statistics" class="row g-3 mb-4">
+    {% for label, value in [
+        ('Students', stats.students),
+        ('Professors', stats.professors),
+        ('Tests', stats.tests),
+        ('Assignments', stats.assignments),
+        ('Resources', stats.resources),
+        ('Announcements', stats.announcements),
+        ('Submissions', stats.submissions),
+        ('Completed attempts', stats.completed_attempts)
+    ] %}
+    <div class="col-6 col-md-4 col-xl-3">
+        <div class="stat-card dashboard-stat">
+            <div class="stat-number">{{ value }}</div>
+            <div class="stat-label">{{ label }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</section>
+
+<div class="row g-4 mb-4">
+    <section class="col-lg-5" aria-labelledby="student-overview-heading">
+        <div class="panel h-100">
+            <div class="panel-head">
+                <h2 id="student-overview-heading">Student overview</h2>
+                <a href="{{ url_for('manage_users', role='student') }}">Manage students</a>
+            </div>
+            <h3 class="admin-subheading">By course</h3>
+            {% for course, count in students_by_course %}
+            <div class="admin-overview-row">
+                <span>{{ course or 'Unspecified course' }}</span>
+                <strong>{{ count }}</strong>
+            </div>
+            {% else %}
+            <p class="text-secondary small">No student accounts yet.</p>
+            {% endfor %}
+
+            <h3 class="admin-subheading mt-4">By year and section</h3>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr><th>Course</th><th>Year</th><th>Section</th><th>Students</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for course, year, section, count in students_by_year_section %}
+                        <tr>
+                            <td>{{ course or '—' }}</td>
+                            <td>{{ year or '—' }}</td>
+                            <td>{{ section or '—' }}</td>
+                            <td><strong>{{ count }}</strong></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-secondary">No class data.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="col-lg-7" aria-labelledby="professor-overview-heading">
+        <div class="panel h-100">
+            <div class="panel-head">
+                <h2 id="professor-overview-heading">Professor overview</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('manage_users', role='professor') }}">Manage professors</a>
+                    <a href="{{ url_for('manage_professor_classes') }}">Class assignments</a>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr><th>Professor</th><th>Username</th><th>Classes assigned</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        {% for professor in professors %}
+                        <tr>
+                            <td class="fw-semibold">{{ professor.name }}</td>
+                            <td>{{ professor.dno }}</td>
+                            <td>{{ professor_class_counts.get(professor.id, 0) }}</td>
+                            <td>
+                                <a class="btn btn-sm btn-outline-primary"
+                                   href="{{ url_for('manage_professor_classes') }}">Assignments</a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-secondary">No professors registered.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+<section class="mb-4" aria-labelledby="academic-activity-heading">
+    <div class="panel">
+        <div class="panel-head">
+            <h2 id="academic-activity-heading">Academic activity</h2>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6 col-xl-3">
+                <h3 class="admin-subheading">Recent tests</h3>
+                {% for test in recent_tests %}
+                <article class="admin-feed-item">
+                    <strong>{{ test.title }}</strong>
+                    <div class="small text-secondary">{{ test.subject }} · {{ test.course }} · {{ test.year }} · {{ test.section }}</div>
+                    <div class="small text-secondary">{{ test.created_at.strftime('%d %b %Y, %I:%M %p') if test.created_at else 'Date unavailable' }}</div>
+                    <div class="small">By {{ test.creator.name if test.creator else 'Unknown' }}</div>
+                </article>
+                {% else %}
+                <div class="dashboard-empty"><strong>No tests created</strong></div>
+                {% endfor %}
+                <a class="small" href="{{ url_for('tests') }}">View tests</a>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <h3 class="admin-subheading">Recent assignments</h3>
+                {% for assignment in recent_assignments %}
+                <article class="admin-feed-item">
+                    <strong>{{ assignment.title }}</strong>
+                    <div class="small text-secondary">{{ assignment.course }} · {{ assignment.year }} · {{ assignment.section }}</div>
+                    <div class="small text-secondary">
+                        {{ assignment.created_at.strftime('%d %b %Y, %I:%M %p') if assignment.created_at else 'Date unavailable' }}
+                        · Due {{ assignment.due_at.strftime('%d %b %Y') if assignment.due_at else 'No deadline' }}
+                    </div>
+                    <div class="small">By {{ assignment.creator.name if assignment.creator else 'Unknown' }}</div>
+                </article>
+                {% else %}
+                <div class="dashboard-empty"><strong>No assignments created</strong></div>
+                {% endfor %}
+                <a class="small" href="{{ url_for('assignments') }}">View assignments</a>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <h3 class="admin-subheading">Recent resources</h3>
+                {% for resource in recent_resources %}
+                <article class="admin-feed-item">
+                    <strong>{{ resource.title }}</strong>
+                    <div class="small text-secondary">{{ resource.category|title }} · {{ resource.course }} · {{ resource.year }} · {{ resource.section }}</div>
+                    <div class="small text-secondary">{{ resource.created_at.strftime('%d %b %Y, %I:%M %p') if resource.created_at else 'Date unavailable' }}</div>
+                    <div class="small">By {{ resource.uploader.name if resource.uploader else 'Unknown' }}</div>
+                </article>
+                {% else %}
+                <div class="dashboard-empty"><strong>No resources uploaded</strong></div>
+                {% endfor %}
+                <a class="small" href="{{ url_for('resources', category='note') }}">Manage resources</a>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <h3 class="admin-subheading">Recent announcements</h3>
+                {% for announcement in recent_announcements %}
+                <article class="admin-feed-item">
+                    <strong>{{ announcement.title }}</strong>
+                    <div class="small text-secondary">
+                        {{ announcement.course or 'Department-wide' }}
+                        {% if announcement.year %} · {{ announcement.year }} · {{ announcement.section }}{% endif %}
+                    </div>
+                    <div class="small text-secondary">{{ announcement.created_at.strftime('%d %b %Y, %I:%M %p') if announcement.created_at else 'Date unavailable' }}</div>
+                    <div class="small">By {{ announcement.creator.name if announcement.creator else 'Unknown' }}</div>
+                </article>
+                {% else %}
+                <div class="dashboard-empty"><strong>No announcements published</strong></div>
+                {% endfor %}
+                <a class="small" href="{{ url_for('announcements') }}">View announcements</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="mb-4" aria-labelledby="portal-activity-heading">
+    <div class="panel">
+        <div class="panel-head">
+            <h2 id="portal-activity-heading">Portal activity</h2>
+            <a href="{{ url_for('logs') }}">View all logs</a>
+        </div>
+        {% for entry in recent_activity %}
+        <article class="admin-activity-row">
+            <div>
+                <p class="mb-1">{{ entry.action }}</p>
+                <span class="small text-secondary">
+                    {% if entry.user %}
+                        {{ entry.user.name }} · {{ entry.user.dno }} · {{ entry.user.role|title }}
+                    {% elif entry.user_id %}
+                        Account #{{ entry.user_id }}
+                    {% else %}
+                        System
+                    {% endif %}
+                </span>
+            </div>
+            <time class="small text-secondary">
+                {{ entry.created_at.strftime('%d %b %Y, %I:%M %p') if entry.created_at else 'Date unavailable' }}
+            </time>
+        </article>
+        {% else %}
+        <div class="dashboard-empty">
+            <strong>No portal activity yet</strong>
+            <p class="mb-0">Recent account and academic actions will appear here.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<div class="row g-3 mt-3">
+    {% set cards = [
+        ('Manage students', 'Review and administer student accounts.', url_for('manage_users', role='student')),
+        ('Manage professors', 'Review and administer professor accounts.', url_for('manage_users', role='professor')),
+        ('Assign classes to professors', 'Manage teaching assignments.', url_for('manage_professor_classes')),
+        ('View tests', 'Review department assessments.', url_for('tests')),
+        ('View assignments', 'Review department assignments.', url_for('assignments')),
+        ('Manage learning resources', 'Browse uploaded academic materials.', url_for('resources', category='note'))
+    ] %}
+    {% for title, desc, link in cards %}
+    <div class="col-md-6 col-xl-4">
+        <a href="{{ link }}" class="action-card dashboard-quick-action text-decoration-none">
+            <h5>{{ title }} ↗</h5>
+            <p>{{ desc }}</p>
+        </a>
+    </div>
+    {% endfor %}
+
+    <div class="col-md-6 col-xl-4">
+        <a href="{{ url_for('results') }}" class="action-card dashboard-quick-action text-decoration-none">
+            <h5>View Results ↗</h5>
+            <p>Review examination outcomes across the department.</p>
+        </a>
+    </div>
+    <div class="col-md-6 col-xl-4">
+        <a href="{{ url_for('logs') }}" class="action-card dashboard-quick-action text-decoration-none">
+            <h5>View Activity Logs ↗</h5>
+            <p>Inspect portal login and activity history.</p>
+        </a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

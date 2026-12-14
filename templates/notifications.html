@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Notifications · IT Department Portal{% endblock %}
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">PERSONAL UPDATES</div>
+        <h2>Notifications</h2>
+        <p class="text-secondary mb-0">
+            {{ notification_unread_count }} unread notification{{ 's' if notification_unread_count != 1 else '' }}
+        </p>
+    </div>
+    {% if notification_unread_count %}
+    <form method="post" action="{{ url_for('mark_all_notifications_read') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline-primary" type="submit">
+            <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Mark all as read
+        </button>
+    </form>
+    {% endif %}
+</div>
+
+{% for notification in notifications %}
+<article class="panel mb-3 {{ 'border-start border-4 border-primary' if not notification.is_read else '' }}">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div class="flex-grow-1">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h3 class="h5 mb-0">{{ notification.title }}</h3>
+                {% if not notification.is_read %}
+                <span class="badge text-bg-primary">Unread</span>
+                {% else %}
+                <span class="badge text-bg-light">Read</span>
+                {% endif %}
+            </div>
+            <p class="mb-2">{{ notification.message }}</p>
+            <time class="small text-secondary">
+                {{ notification.created_at.strftime('%d %b %Y, %I:%M %p') if notification.created_at else 'Date unavailable' }}
+            </time>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% if notification.link %}
+            <a class="btn btn-sm btn-outline-primary" href="{{ notification.link }}">
+                <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open
+            </a>
+            {% endif %}
+            {% if not notification.is_read %}
+            <form method="post" action="{{ url_for('mark_notification_read', notification_id=notification.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">Mark as read</button>
+            </form>
+            {% endif %}
+            <form method="post"
+                  action="{{ url_for('delete_notification', notification_id=notification.id) }}"
+                  onsubmit="return confirm('Delete this notification?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Delete notification">
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+</article>
+{% else %}
+<div class="panel text-center py-5">
+    <i class="bi bi-bell-slash fs-2 text-secondary" aria-hidden="true"></i>
+    <h3 class="h5 mt-3">No notifications yet</h3>
+    <p class="text-secondary mb-0">New activity for your account will appear here.</p>
+</div>
+{% endfor %}
+
+{% endblock %}

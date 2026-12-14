@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}HOD Handover · IT Department Portal{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><div class="eyebrow">ADMINISTRATION & GOVERNANCE</div><h2>HOD / Super Administrator handover</h2>
+  <p class="text-secondary mb-0">Transfer the department's Super Administrator responsibility when the Head of Department changes.</p></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <section class="panel h-100">
+      <h3 class="h5">Transfer administrator role</h3>
+      <p class="text-secondary">Choose the incoming HOD's existing professor account. Their professor-class assignments and academic records remain linked to that account. After confirmation, the current HOD account becomes a professor and you will be signed out.</p>
+      {% if eligible_professors %}
+      <form method="post" class="mt-4" onsubmit="return confirm('Transfer Super Administrator access to the selected professor? You will be signed out immediately.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3"><label class="form-label" for="incoming_admin_id">Incoming HOD account</label>
+          <select class="form-select" id="incoming_admin_id" name="incoming_admin_id" required>
+            <option value="">Select professor</option>
+            {% for professor in eligible_professors %}<option value="{{ professor.id }}">{{ professor.name }} · {{ professor.dno }}{% if professor.subject %} · {{ professor.subject }}{% endif %}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-3"><label class="form-label" for="current_password">Confirm your current password</label><input class="form-control" id="current_password" type="password" name="current_password" autocomplete="current-password" required></div>
+        <button class="btn btn-primary" type="submit">Confirm HOD handover</button>
+      </form>
+      {% else %}<div class="alert alert-warning mb-0">No active professor accounts are available. Create or activate the incoming HOD's professor account first.</div>{% endif %}
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="panel h-100">
+      <h3 class="h5">What changes?</h3>
+      <ul class="mb-0 ps-3">
+        <li class="mb-2">Incoming professor account is promoted to Super Administrator.</li>
+        <li class="mb-2">Current HOD account is converted to professor.</li>
+        <li class="mb-2">Existing academic records and professor-class assignments are preserved.</li>
+        <li class="mb-2">The handover is recorded in the audit log.</li>
+        <li>Both users keep their existing DNo. and password; the incoming HOD should change their password after first sign-in if required by department policy.</li>
+      </ul>
+      <div class="alert alert-info mt-3 mb-0 small">For security, this action requires your current password and cannot be undone by a student or professor. The new HOD can later perform another handover.</div>
+    </section>
+  </div>
+</div>
+{% endblock %}

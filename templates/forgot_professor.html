@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Account Recovery · IT Department Portal{% endblock %}
+{% block content %}
+<div class="form-card">
+    <div class="eyebrow">STAFF ACCOUNT RECOVERY</div>
+    <h2>Forgot password</h2>
+    <p class="text-secondary">For professor and Super Administrator accounts with a recovery question already configured.</p>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3"><label class="form-label" for="dno">Staff DNo. / username</label><input class="form-control" id="dno" name="dno" autocomplete="username" required></div>
+        <div class="mb-3"><label class="form-label" for="answer">Recovery answer</label><input class="form-control" id="answer" name="answer" autocomplete="off" required></div>
+        <div class="mb-3"><label class="form-label" for="new_password">New password</label><input class="form-control" id="new_password" type="password" name="new_password" minlength="8" autocomplete="new-password" required></div>
+        <button class="btn btn-primary" type="submit">Reset password</button>
+    </form>
+</div>
+{% endblock %}

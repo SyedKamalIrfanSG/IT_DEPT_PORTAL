@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Add {{ role|title }} Account · IT Department Portal{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+    <div class="auth-layout auth-register-layout">
+        <aside class="auth-showcase">
+            <div class="auth-showcase-brand">
+                <span class="auth-brand-mark">IT</span>
+                <span>IT Department<br><strong>Academic Portal</strong></span>
+            </div>
+
+            <div class="auth-showcase-content">
+                <div class="eyebrow">ACCOUNT SETUP</div>
+                <h1>Give every learner a place to grow.</h1>
+                <p>Create a secure portal account and connect it to the right academic community.</p>
+
+                <ul class="auth-benefits">
+                    <li><span>01</span> Keep account details organized</li>
+                    <li><span>02</span> Match students to their class</li>
+                    <li><span>03</span> Support a connected department</li>
+                </ul>
+            </div>
+
+            <p class="auth-showcase-footnote">Account creation is available to authorized department staff.</p>
+        </aside>
+
+        <section class="auth-form-panel auth-register-panel" aria-labelledby="account-heading">
+            <div class="auth-form-heading">
+                <div class="eyebrow">NEW PORTAL ACCOUNT</div>
+                <h2 id="account-heading">Add {{ role|title }}</h2>
+                <p class="text-secondary">
+                    {% if role == 'student' %}
+                    Enter the student's details and assigned class.
+                    {% else %}
+                    Enter the professor's account details.
+                    {% endif %}
+                </p>
+            </div>
+
+            <form method="post" class="auth-form-fields">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="mb-3">
+                    <label class="form-label" for="name">Full name</label>
+                    <input class="form-control" id="name" name="name" required autocomplete="name"
+                           placeholder="Enter full name">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="dno">Department Number / Username</label>
+                    <input class="form-control" id="dno" name="dno" required autocomplete="username"
+                           placeholder="Enter DNo. or username">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="password">Initial password (at least 8 characters)</label>
+                    <input class="form-control" id="password" type="password" name="password" required
+                           minlength="8" autocomplete="new-password" placeholder="Set an initial password">
+                </div>
+
+                {% if role == 'student' %}
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" for="course">Course</label>
+                        <select class="form-select" id="course" name="course" required>
+                            {% for c in COURSES %}
+                            <option value="{{ c }}">{{ c }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="year">Year</label>
+                        <select class="form-select" id="year" name="year" required>
+                            {% for y in YEARS %}
+                            <option value="{{ y }}">{{ y }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="section">Section</label>
+                        <select class="form-select" id="section" name="section" required>
+                            {% for s in SECTIONS %}
+                            <option value="{{ s }}">{{ s }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                {% else %}
+                <div class="mb-3">
+                    <label class="form-label" for="subject">Subject / Department</label>
+                    <input class="form-control" id="subject" name="subject"
+                           placeholder="Enter subject or department">
+                </div>
+                {% endif %}
+
+                <button class="btn btn-primary w-100 auth-submit" type="submit">
+                    <span>Create {{ role|title }} account</span><span aria-hidden="true">→</span>
+                </button>
+            </form>
+
+            <a class="auth-recovery-link auth-back-link" href="{{ url_for('manage_users') }}">Back to user management</a>
+        </section>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,439 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard · IT Department Portal{% endblock %}
+
+{% block content %}
+<section class="dashboard-welcome student-dashboard-welcome panel mb-4">
+    <div>
+        <div class="eyebrow">STUDENT WORKSPACE</div>
+        <h1>Welcome back, {{ current_user.name }}</h1>
+        <p class="text-secondary mb-3">Your academic overview and class updates.</p>
+        <div class="student-identity student-profile-details">
+            <span><strong>DNo.</strong> {{ current_user.dno }}</span>
+            <span><strong>Course</strong> {{ current_user.course }}</span>
+            <span><strong>Academic Year</strong> {{ current_user.year }}</span>
+            <span><strong>Section</strong> {{ current_user.section }}</span>
+            <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ dashboard_date }}</span>
+        </div>
+    </div>
+    <div class="dashboard-welcome-mark" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></div>
+</section>
+
+<section aria-label="Academic statistics" class="row g-3 mb-4 student-dashboard-stats">
+    {% for label, count, link, icon in [
+        ('Total Assigned Tests', assigned_test_count, url_for('tests'), 'bi-collection'),
+        ('Available Tests', available_test_count, url_for('tests'), 'bi-journal-check'),
+        ('Tests Completed', completed_test_count, url_for('results'), 'bi-check2-circle'),
+        ('Pending Assignments', pending_assignment_count, url_for('assignments'), 'bi-hourglass-split'),
+        ('Completed Assignments', completed_assignment_count, url_for('assignments'), 'bi-clipboard-check'),
+        ('Available Learning Resources', resource_count, url_for('resources'), 'bi-folder2-open'),
+        ('Released Results', released_result_count, url_for('results'), 'bi-award')
+    ] %}
+    <div class="col-6 col-md-4 col-xl-3">
+        <a class="stat-card dashboard-stat student-stat-card text-decoration-none" href="{{ link }}">
+            <div class="stat-icon" aria-hidden="true"><i class="bi {{ icon }}"></i></div>
+            <div class="stat-number">{{ count }}</div>
+            <div class="stat-label">{{ label }}</div>
+        </a>
+    </div>
+    {% endfor %}
+</section>
+
+<section class="mb-4" aria-labelledby="upcoming-activities-heading">
+    <div class="panel student-dashboard-panel">
+        <div class="panel-head">
+            <div>
+                <div class="eyebrow">WHAT'S NEXT</div>
+                <h2 id="upcoming-activities-heading">Upcoming Activities</h2>
+            </div>
+        </div>
+        <div class="row g-3">
+            {% for activity in upcoming_activities %}
+            <div class="col-md-6">
+                <article class="student-upcoming-card">
+                    <div class="student-upcoming-icon" aria-hidden="true">
+                        <i class="bi {{ 'bi-journal-check' if activity.kind == 'Test' else 'bi-clipboard-check' }}"></i>
+                    </div>
+                    <div class="student-upcoming-content">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="badge
+                                {% if activity.status == 'Upcoming' %}text-bg-primary
+                                {% elif activity.status == 'Available' %}text-bg-success
+                                {% elif activity.status == 'Deadline passed' %}text-bg-danger
+                                {% else %}text-bg-warning{% endif %}">
+                                {{ activity.status }}
+                            </span>
+                            <span class="small text-secondary">{{ activity.kind }}</span>
+                        </div>
+                        <h3>{{ activity.title }}</h3>
+                        <p class="small text-secondary mb-2">{{ activity.detail }}</p>
+                        <p class="small text-secondary mb-0">
+                            <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>{{ activity.when }}
+                        </p>
+                    </div>
+                    <a class="btn btn-sm btn-outline-primary student-upcoming-action"
+                       href="{{ activity.url }}">
+                        {{ 'Take test' if activity.kind == 'Test' and activity.status == 'Available' else 'View' }}
+                    </a>
+                </article>
+            </div>
+            {% else %}
+            <div class="col-12">
+                <div class="dashboard-empty student-dashboard-empty">
+                    <strong>You’re all caught up</strong>
+                    <p class="mb-0">Upcoming tests and assignment deadlines for your class will appear here.</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="mb-4" aria-labelledby="academic-events-heading">
+    <div class="panel student-dashboard-panel">
+        <div class="panel-head">
+            <div>
+                <div class="eyebrow">ACADEMIC SCHEDULE</div>
+                <h2 id="academic-events-heading">Upcoming Events</h2>
+            </div>
+            <a href="{{ url_for('academic_calendar') }}">View calendar</a>
+        </div>
+        {% for event in upcoming_events %}
+        {% set category_color = {'examination': 'danger', 'seminar': 'primary', 'workshop': 'success', 'holiday': 'warning', 'department_event': 'info'}.get(event.category, 'secondary') %}
+        <article class="dashboard-item">
+            <div class="student-upcoming-icon" aria-hidden="true">
+                <i class="bi bi-calendar-event"></i>
+            </div>
+            <div class="dashboard-item-main">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <h3>{{ event.title }}</h3>
+                    <span class="badge text-bg-{{ category_color }}">{{ event.category.replace('_', ' ')|title }}</span>
+                </div>
+                <p class="small text-secondary mb-0">
+                    {{ event.event_date.strftime('%a, %d %b %Y') }}
+                    {% if event.start_time and event.end_time %}
+                    · {{ event.start_time.strftime('%I:%M %p') }}–{{ event.end_time.strftime('%I:%M %p') }} IST
+                    {% else %}
+                    · All day
+                    {% endif %}
+                </p>
+            </div>
+            <a class="btn btn-sm btn-outline-primary dashboard-item-action"
+               href="{{ url_for('academic_event_detail', event_id=event.id) }}">Details</a>
+        </article>
+        {% else %}
+        <div class="dashboard-empty student-dashboard-empty">
+            <strong>No upcoming events</strong>
+            <p class="mb-0">Examinations, seminars, workshops and holidays for your class will appear here.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<div class="row g-4">
+    <section class="col-lg-7" aria-labelledby="upcoming-tests-heading">
+        <div class="panel h-100 student-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">ASSESSMENTS</div>
+                    <h2 id="upcoming-tests-heading">Upcoming Tests</h2>
+                </div>
+                <a href="{{ url_for('tests') }}">View all</a>
+            </div>
+            {% for test in tests[:5] %}
+            {% set availability = test_availability[test.id] %}
+            {% set attempt = test_attempts.get(test.id) %}
+            <article class="dashboard-item student-test-row">
+                <div class="dashboard-item-main">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <h3>{{ test.title }}</h3>
+                        <span class="badge
+                            {% if attempt and attempt.status == 'submitted' %}text-bg-success
+                            {% elif availability == 'upcoming' %}text-bg-primary
+                            {% elif availability == 'available' %}text-bg-success
+                            {% else %}text-bg-secondary{% endif %}">
+                            {% if attempt and attempt.status == 'submitted' %}Completed
+                            {% else %}{{ availability|title }}{% endif %}
+                        </span>
+                        {% if attempt and attempt.status == 'in_progress' %}
+                        <span class="badge text-bg-warning">In progress</span>
+                        {% endif %}
+                    </div>
+                    <p class="small text-secondary mb-1">{{ test.subject }}</p>
+                    <p class="small text-secondary mb-0">
+                        <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ test.duration_minutes }} minutes
+                        {% if test.start_at %}
+                        <span class="d-block mt-1">
+                            <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
+                            Starts {{ test.start_at.strftime('%d %b %Y, %I:%M %p') }}
+                        </span>
+                        {% endif %}
+                        {% if test.end_at %}
+                        <span class="d-block mt-1">
+                            <i class="bi bi-calendar-x me-1" aria-hidden="true"></i>
+                            Ends {{ test.end_at.strftime('%d %b %Y, %I:%M %p') }}
+                        </span>
+                        {% endif %}
+                    </p>
+                </div>
+                {% if test_can_take[test.id] %}
+                <a class="btn btn-sm btn-primary dashboard-item-action"
+                   href="{{ url_for('take_test', test_id=test.id) }}">
+                    {{ 'Continue test' if attempt and attempt.status == 'in_progress' else 'Attend test' }}
+                </a>
+                {% endif %}
+            </article>
+            {% else %}
+            <div class="dashboard-empty student-dashboard-empty">
+                <strong>No published tests yet</strong>
+                <p class="mb-0">Tests for your class will appear here when available.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="col-lg-5" aria-labelledby="assignments-heading">
+        <div class="panel h-100 student-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">COURSEWORK</div>
+                    <h2 id="assignments-heading">Assignments</h2>
+                </div>
+                <a href="{{ url_for('assignments') }}">View all</a>
+            </div>
+            {% for assignment in assignments[:5] %}
+            {% set submission = assignment_submissions.get(assignment.id) %}
+            <article class="dashboard-item dashboard-item-stacked student-assignment-row">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <h3>{{ assignment.title }}</h3>
+                    {% if submission and submission.marks is not none %}
+                    <span class="badge text-bg-success">Graded</span>
+                    {% if assignment.due_at and submission.submitted_at and submission.submitted_at > assignment.due_at %}
+                    <span class="badge text-bg-danger">Late</span>
+                    {% endif %}
+                    {% elif submission %}
+                    {% if assignment.due_at and submission.submitted_at and submission.submitted_at > assignment.due_at %}
+                    <span class="badge text-bg-danger">Late</span>
+                    {% else %}
+                    <span class="badge text-bg-primary">Submitted</span>
+                    {% endif %}
+                    <span class="badge text-bg-light">Awaiting grading</span>
+                    {% elif assignment.due_at and assignment.due_at < now %}
+                    <span class="badge text-bg-danger">Late</span>
+                    {% else %}
+                    <span class="badge text-bg-warning">Pending</span>
+                    {% endif %}
+                    {% if submission and submission.feedback %}
+                    <span class="badge text-bg-info">Feedback available</span>
+                    {% endif %}
+                </div>
+                <p class="small text-secondary mb-1">
+                    {{ assignment.subject or 'General' }}
+                    <span class="mx-1">·</span>
+                    Assigned by {{ assignment.creator.name if assignment.creator else 'Unknown professor' }}
+                </p>
+                <p class="small text-secondary mb-2">
+                    <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Due:
+                    {% if assignment.due_at %}
+                        {{ assignment.due_at.strftime('%d %b %Y, %I:%M %p') }}
+                    {% else %}
+                        No deadline
+                    {% endif %}
+                </p>
+                {% if submission and submission.marks is not none %}
+                <div class="assignment-feedback">
+                    <strong>Marks:</strong> {{ submission.marks }}
+                    {% if submission.feedback %}
+                    <p class="mb-0 mt-1"><strong>Feedback:</strong> {{ submission.feedback }}</p>
+                    {% else %}
+                    <p class="mb-0 mt-1"><strong>Feedback:</strong> No feedback provided.</p>
+                    {% endif %}
+                    <p class="small text-secondary mb-0 mt-1">
+                        <strong>Graded on:</strong>
+                        {% set graded_at = grading_dates.get(submission.id) %}
+                        {{ graded_at.strftime('%d %b %Y, %I:%M %p') if graded_at else 'Date unavailable' }}
+                    </p>
+                </div>
+                {% endif %}
+                {% if submission %}
+                <a class="btn btn-sm btn-outline-secondary align-self-start mt-2"
+                   href="{{ url_for('download_upload', filename=submission.filename) }}">
+                    Download submitted file
+                </a>
+                {% endif %}
+                <a class="btn btn-sm btn-outline-primary align-self-start mt-2"
+                   href="{{ url_for('assignments') }}">
+                    {{ 'Submit or view work' if not submission else 'View submission' }}
+                </a>
+            </article>
+            {% else %}
+            <div class="dashboard-empty student-dashboard-empty">
+                <strong>No assignments</strong>
+                <p class="mb-0">Assignments for your class will appear here.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="col-lg-7" aria-labelledby="resources-heading">
+        <div class="panel h-100 student-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">CLASS LIBRARY</div>
+                    <h2 id="resources-heading">Recent Study Materials</h2>
+                </div>
+                <a href="{{ url_for('resources') }}">View all</a>
+            </div>
+            {% for resource in resources[:5] %}
+            <article class="dashboard-item student-resource-row">
+                <div class="dashboard-item-main">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <h3>{{ resource.title }}</h3>
+                        <span class="badge text-bg-light">{{ resource.category|title }}</span>
+                    </div>
+                    <p class="small text-secondary mb-0">
+                        {{ resource.subject or 'General' }}
+                        · {{ resource.uploader.name if resource.uploader else 'Unknown professor' }}
+                        · {{ resource.created_at.strftime('%d %b %Y, %I:%M %p') if resource.created_at else 'Date unavailable' }}
+                    </p>
+                </div>
+                <a class="btn btn-sm btn-outline-primary dashboard-item-action"
+                   href="{{ url_for('download_upload', filename=resource.filename) }}">Download</a>
+            </article>
+            {% else %}
+            <div class="dashboard-empty student-dashboard-empty">
+                <strong>No study materials yet</strong>
+                <p class="mb-0">Notes, study materials and syllabus files shared with your class will appear here.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="col-lg-5" aria-labelledby="announcements-heading">
+        <div class="panel h-100 student-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">CLASS UPDATES</div>
+                    <h2 id="announcements-heading">Announcements</h2>
+                </div>
+                <a href="{{ url_for('announcements') }}">View all</a>
+            </div>
+            {% for announcement in announcements[:5] %}
+            <article class="dashboard-item dashboard-item-stacked">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <h3>{{ announcement.title }}</h3>
+                    <span class="badge text-bg-info">Recent</span>
+                </div>
+                <p class="announcement-message">{{ announcement.body }}</p>
+                <p class="small text-secondary mb-0">
+                    {{ 'Department-wide' if not announcement.course else announcement.course ~ ' · ' ~ announcement.year ~ ' · ' ~ announcement.section }}
+                    <span class="mx-1">·</span>
+                    {{ announcement.creator.name if announcement.creator else 'Unknown author' }}
+                    <span class="mx-1">·</span>
+                    {{ announcement.created_at.strftime('%d %b %Y, %I:%M %p') if announcement.created_at else 'Date unavailable' }}
+                </p>
+            </article>
+            {% else %}
+            <div class="dashboard-empty student-dashboard-empty">
+                <strong>No announcements</strong>
+                <p class="mb-0">New notices for your class will appear here.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="col-12" aria-labelledby="results-heading">
+        <div class="panel student-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">RELEASED SCORES</div>
+                    <h2 id="results-heading">Recent Results</h2>
+                </div>
+                <div class="d-flex gap-3">
+                    <a href="{{ url_for('examination_analytics') }}">Analytics</a>
+                    <a href="{{ url_for('results') }}">View all</a>
+                </div>
+            </div>
+            {% for result in recent_results[:5] %}
+            <article class="dashboard-item student-result-row">
+                <div class="dashboard-item-main">
+                    <h3>{{ result.test.title }}</h3>
+                    <p class="small text-secondary mb-1">{{ result.test.subject }}</p>
+                    <p class="small text-secondary mb-0">
+                        Submitted
+                        {{ result.submitted_at.strftime('%d %b %Y, %I:%M %p') if result.submitted_at else 'Date unavailable' }}
+                    </p>
+                </div>
+                <div class="text-end">
+                    <strong class="result-score d-block">{{ result.score }} / {{ result.max_score }}</strong>
+                    <span class="small text-secondary">
+                        {% if result.max_score and result.max_score > 0 %}
+                        {{ '%.1f'|format((result.score or 0) * 100 / result.max_score) }}%
+                        {% else %}
+                        Percentage unavailable
+                        {% endif %}
+                    </span>
+                </div>
+                <a class="btn btn-sm btn-outline-primary dashboard-item-action"
+                   href="{{ url_for('result_detail', attempt_id=result.id) }}">View result</a>
+            </article>
+            {% else %}
+            <div class="dashboard-empty student-dashboard-empty">
+                <strong>No released results</strong>
+                <p class="mb-0">Released examination results will appear here.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="col-12" aria-labelledby="recent-activity-heading">
+        <div class="panel student-dashboard-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="eyebrow">CLASS HIGHLIGHTS</div>
+                    <h2 id="recent-activity-heading">Recent Academic Activity</h2>
+                </div>
+            </div>
+            <div class="row g-3">
+                {% for activity in recent_academic_activity %}
+                <div class="col-md-6 col-xl-4">
+                    <article class="student-academic-activity">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="student-activity-icon" aria-hidden="true">
+                                {% if activity.kind == 'Published test' %}
+                                <i class="bi bi-journal-check"></i>
+                                {% elif activity.kind == 'New assignment' %}
+                                <i class="bi bi-clipboard-check"></i>
+                                {% elif activity.kind == 'Learning resource' %}
+                                <i class="bi bi-folder2-open"></i>
+                                {% elif activity.kind == 'Announcement' %}
+                                <i class="bi bi-megaphone"></i>
+                                {% else %}
+                                <i class="bi bi-award"></i>
+                                {% endif %}
+                            </span>
+                            <span class="badge text-bg-light">{{ activity.kind }}</span>
+                        </div>
+                        <h3>{{ activity.title }}</h3>
+                        <p class="small text-secondary mb-2">{{ activity.detail }}</p>
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <time class="small text-secondary">
+                                {{ activity.date_label }}
+                                {{ activity.occurred_at.strftime('%d %b %Y, %I:%M %p') if activity.occurred_at else 'Date unavailable' }}
+                            </time>
+                            <a class="small" href="{{ activity.url }}">Open</a>
+                        </div>
+                    </article>
+                </div>
+                {% else %}
+                <div class="col-12">
+                    <div class="dashboard-empty student-dashboard-empty">
+                        <strong>No recent academic activity</strong>
+                        <p class="mb-0">New tests, resources, assignments, announcements and released results will appear here.</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

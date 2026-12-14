@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Academic Calendar · IT Department Portal{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ACADEMIC SCHEDULE</div>
+        <h2>Academic Calendar</h2>
+    </div>
+    {% if can_create_event %}
+    <a class="btn btn-primary" href="{{ url_for('create_academic_event') }}">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Create event
+    </a>
+    {% endif %}
+</div>
+
+<section class="panel mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="btn-group" role="group" aria-label="Calendar views">
+            <a class="btn {{ 'btn-primary' if view == 'month' else 'btn-outline-primary' }}"
+               href="{{ month_url }}">Month</a>
+            <a class="btn {{ 'btn-primary' if view == 'week' else 'btn-outline-primary' }}"
+               href="{{ week_url }}">Week</a>
+            <a class="btn {{ 'btn-primary' if view == 'upcoming' else 'btn-outline-primary' }}"
+               href="{{ upcoming_url }}">Upcoming</a>
+        </div>
+        {% if view != 'upcoming' %}
+        <div class="d-flex align-items-center gap-2">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ previous_url }}" aria-label="Previous {{ view }}">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </a>
+            <h3 class="h5 mb-0 text-center">
+                {{ month_label if view == 'month' else week_label }}
+            </h3>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ next_url }}" aria-label="Next {{ view }}">
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+{% if view == 'upcoming' %}
+<section class="row g-3" aria-label="Upcoming academic events">
+    {% for event in events %}
+    {% set badge_color = category_colors.get(event.category, 'secondary') %}
+    <div class="col-md-6">
+        <article class="panel h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <h3 class="h5 mb-0">
+                    <a class="text-decoration-none" href="{{ url_for('academic_event_detail', event_id=event.id) }}">
+                        {{ event.title }}
+                    </a>
+                </h3>
+                <span class="badge text-bg-{{ badge_color }}">{{ category_labels.get(event.category, 'Academic Event') }}</span>
+            </div>
+            <p class="small text-secondary mt-2 mb-2">
+                <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
+                {{ event.event_date.strftime('%A, %d %B %Y') }}
+                {% if event.start_time and event.end_time %}
+                · {{ event.start_time.strftime('%I:%M %p') }}–{{ event.end_time.strftime('%I:%M %p') }} IST
+                {% else %}
+                · All day
+                {% endif %}
+            </p>
+            <p class="small mb-0 text-secondary">
+                {{ 'Department-wide' if not event.course else event.course ~ ' · ' ~ event.year ~ ' · Section ' ~ event.section }}
+            </p>
+            {% if event.description %}
+            <p class="announcement-message mt-2 mb-0">{{ event.description|truncate(200) }}</p>
+            {% endif %}
+        </article>
+    </div>
+    {% else %}
+    <div class="col-12">
+        <div class="panel text-center text-secondary py-5">
+            <i class="bi bi-calendar2-x fs-2 d-block mb-2" aria-hidden="true"></i>
+            <strong class="d-block text-body mb-1">No upcoming events</strong>
+            Events relevant to your account will appear here.
+        </div>
+    </div>
+    {% endfor %}
+</section>
+{% else %}
+<div class="table-responsive panel p-2 p-md-3">
+    <table class="table table-bordered align-middle academic-calendar-table mb-0">
+        <thead>
+            <tr>
+                {% for weekday in weekday_names %}
+                <th scope="col">{{ weekday }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for week in calendar_weeks %}
+            <tr>
+                {% for day in week %}
+                <td class="academic-calendar-day {{ 'academic-calendar-day-muted' if not day.in_month }}">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <time class="small fw-semibold {{ 'text-primary' if day.date == today else 'text-secondary' }}"
+                              datetime="{{ day.date.isoformat() }}">
+                            {{ day.date.day }}
+                        </time>
+                        {% if day.date == today %}<span class="badge text-bg-primary">Today</span>{% endif %}
+                    </div>
+                    <div class="d-grid gap-1">
+                        {% for event in day.events %}
+                        {% set badge_color = category_colors.get(event.category, 'secondary') %}
+                        <a class="badge text-bg-{{ badge_color }} text-decoration-none text-start text-wrap academic-calendar-event"
+                           href="{{ url_for('academic_event_detail', event_id=event.id) }}"
+                           title="{{ event.title }}">
+                            {% if event.start_time %}{{ event.start_time.strftime('%I:%M %p') }} IST{% else %}All day{% endif %}
+                            · {{ event.title|truncate(28) }}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<section class="panel mt-4">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <strong class="me-1">Event categories:</strong>
+        {% for category, label in category_labels.items() %}
+        <span class="badge text-bg-{{ category_colors.get(category, 'secondary') }}">{{ label }}</span>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

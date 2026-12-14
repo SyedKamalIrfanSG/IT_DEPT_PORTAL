@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if event is defined and event else 'Create' }} Academic Event · IT Department Portal{% endblock %}
+{% block content %}
+{% set editing = event is defined and event %}
+{% set values = form_values if form_values is defined else {} %}
+{% set selected_audience = values.get('audience', '') %}
+{% if not selected_audience and editing %}
+    {% if event.course %}
+        {% set selected_audience = event.course ~ '|' ~ event.year ~ '|' ~ event.section %}
+    {% else %}
+        {% set selected_audience = 'department' %}
+    {% endif %}
+{% endif %}
+
+<div class="form-card wide">
+    <div class="eyebrow">ACADEMIC SCHEDULE</div>
+    <h2>{{ 'Edit academic event' if editing else 'Create academic event' }}</h2>
+    <p class="text-secondary">Event dates and times use Indian Standard Time (IST). Leave both times blank for an all-day event.</p>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="row g-3">
+            <div class="col-md-8">
+                <label class="form-label" for="event-title">Event title</label>
+                <input id="event-title" class="form-control" name="title" required maxlength="180"
+                       value="{{ values.get('title', event.title if editing else '') }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="event-category">Category</label>
+                <select id="event-category" class="form-select" name="category" required>
+                    {% set selected_category = values.get('category', event.category if editing else '') %}
+                    {% for category, label in category_labels.items() %}
+                    <option value="{{ category }}" {% if selected_category == category or (not selected_category and category == 'department_event') %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="event-date">Date</label>
+                <input id="event-date" class="form-control" type="date" name="event_date" required
+                       value="{{ values.get('event_date', event.event_date.isoformat() if editing else '') }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="event-start">Start time (IST)</label>
+                <input id="event-start" class="form-control" type="time" name="start_time"
+                       value="{{ values.get('start_time', event.start_time.strftime('%H:%M') if editing and event.start_time else '') }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="event-end">End time (IST)</label>
+                <input id="event-end" class="form-control" type="time" name="end_time"
+                       value="{{ values.get('end_time', event.end_time.strftime('%H:%M') if editing and event.end_time else '') }}">
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="event-description">Description</label>
+                <textarea id="event-description" class="form-control" name="description" rows="5">{{ values.get('description', event.description if editing else '') }}</textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="event-audience">Target audience</label>
+                <select id="event-audience" class="form-select" name="audience" required>
+                    {% if current_user.role == 'superadmin' %}
+                    <option value="department" {% if selected_audience == 'department' or (not selected_audience and not editing) %}selected{% endif %}>
+                        Entire department
+                    </option>
+                    {% endif %}
+                    {% for course, year, section in class_options %}
+                    {% set option_value = course ~ '|' ~ year ~ '|' ~ section %}
+                    <option value="{{ option_value }}"
+                            {% if selected_audience == option_value or (not selected_audience and not editing and current_user.role == 'professor' and loop.first) %}selected{% endif %}>
+                        {{ course }} · {{ year }} · Section {{ section }}
+                    </option>
+                    {% endfor %}
+                    {% if current_user.role == 'professor' and not class_options %}
+                    <option value="" selected disabled>No assigned classes available</option>
+                    {% endif %}
+                </select>
+                <div class="form-text">
+                    {% if current_user.role == 'professor' %}
+                    You can create class events only for classes assigned to you. Department-wide events are managed by Super Admin.
+                    {% else %}
+                    Choose the whole department or one specific class.
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if editing and event.created_at %}
+        <p class="small text-secondary mt-3 mb-0">
+            Created {{ event.created_at.strftime('%d %b %Y, %I:%M %p') }} IST by {{ event.creator.name if event.creator else 'Unknown' }}.
+        </p>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <button class="btn btn-primary" type="submit"
+                    {% if current_user.role == 'professor' and not class_options %}disabled{% endif %}>
+                {{ 'Save changes' if editing else 'Create event' }}
+            </button>
+            <a class="btn btn-outline-secondary"
+               href="{{ url_for('academic_event_detail', event_id=event.id) if editing else url_for('academic_calendar') }}">
+                Cancel
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

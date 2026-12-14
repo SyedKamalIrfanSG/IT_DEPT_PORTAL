@@ -1,0 +1,177 @@
+
+{% extends "base.html" %}
+{% block title %}Works Given · IT Portal{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">CLASS WORK</div>
+        <h2>Works Given</h2>
+    </div>
+
+    {% if current_user.role != 'student' %}
+    <a class="btn btn-primary"
+       href="{{ url_for('create_assignment') }}">
+        + Assign Homework
+    </a>
+    {% endif %}
+</div>
+
+{% for a in assignments %}
+<div class="panel mb-3">
+
+    <div class="d-flex justify-content-between flex-wrap gap-3">
+
+        <div class="flex-grow-1">
+
+            <span class="badge text-bg-primary">
+                {{ a.course }} · {{ a.year }} · {{ a.section }}
+            </span>
+
+            <h5 class="mt-2">{{ a.title }}</h5>
+
+            <p>{{ a.description }}</p>
+
+            <div class="small text-secondary mb-2">
+                {{ a.subject or 'General' }} · Due:
+                {{ a.due_at.strftime('%d %b %Y %I:%M %p')
+                   if a.due_at else 'No deadline' }}
+            </div>
+
+            <hr>
+
+            <div class="small text-secondary">
+                Assigned by:
+                <strong class="text-dark">
+                    {{ a.creator.name if a.creator else 'Unknown' }}
+                </strong>
+            </div>
+
+            <div class="small text-secondary mb-2">
+                Created:
+                <strong class="text-dark">
+                    {{ a.created_at.strftime('%d %b %Y, %I:%M %p')
+                       if a.created_at else '—' }}
+                </strong>
+            </div>
+
+            {% if a.attachment %}
+            <a href="{{ url_for('download_upload', filename=a.attachment) }}">
+                Download attachment
+            </a>
+            {% endif %}
+
+            {% if current_user.role == 'student' %}
+
+                {% set submission = submissions_by_assignment.get(a.id) %}
+                {% set submitted_late = submission and a.due_at and
+                    submission.submitted_at and submission.submitted_at > a.due_at %}
+
+                <hr>
+
+                {% if submission %}
+
+                    <div class="alert {{ 'alert-success' if submission.marks is not none else ('alert-danger' if submitted_late else 'alert-info') }} mt-2 mb-2">
+                        <strong>
+                            {% if submission.marks is not none %}Graded
+                            {% elif submitted_late %}Late
+                            {% else %}Submitted{% endif %}
+                        </strong>
+                        {% if submitted_late and submission.marks is not none %}
+                        <span class="badge text-bg-danger ms-1">Late</span>
+                        {% endif %}
+                        <div class="small">
+                            Submitted:
+                            {{ submission.submitted_at.strftime('%d %b %Y, %I:%M %p')
+                               if submission.submitted_at else '—' }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <strong>Your submitted file:</strong>
+                        <a href="{{ url_for('download_upload',
+                                            filename=submission.filename) }}">
+                            {{ submission.original_name }}
+                        </a>
+                    </div>
+
+                    {% if submission.marks is not none %}
+                    <div class="panel mt-3">
+                        <h5 class="text-success">Your Result</h5>
+
+                        <p class="mb-2">
+                            <strong>Marks awarded:</strong>
+                            {{ submission.marks }}
+                        </p>
+
+                        <p class="mb-0">
+                            <strong>Professor's Feedback:</strong><br>
+                            {{ submission.feedback or 'No feedback provided.' }}
+                        </p>
+                        <p class="small text-secondary mb-0 mt-2">
+                            <strong>Graded on:</strong>
+                            {% set graded_at = grading_dates.get(submission.id) %}
+                            {{ graded_at.strftime('%d %b %Y, %I:%M %p') if graded_at else 'Date unavailable' }}
+                        </p>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info">
+                        Your submission is awaiting evaluation.
+                    </div>
+                    {% endif %}
+
+                {% else %}
+                    <div class="alert {{ 'alert-danger' if a.due_at and a.due_at < now else 'alert-warning' }} mt-3">
+                        <strong>{{ 'Late' if a.due_at and a.due_at < now else 'Pending' }}</strong>
+                        — You have not submitted this assignment yet.
+                    </div>
+                {% endif %}
+
+                {% if not a.due_at or a.due_at >= now %}
+                <form method="post"
+                      enctype="multipart/form-data"
+                      action="{{ url_for('submit_assignment',
+                                         assignment_id=a.id) }}">
+
+                    <input type="hidden" name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <label class="form-label">
+                        {% if submission %}
+                        Replace your submission
+                        {% else %}
+                        Upload your work
+                        {% endif %}
+                    </label>
+
+                    <input class="form-control mb-2"
+                           type="file" name="file" required>
+
+                    <button class="btn btn-primary btn-sm">
+                        Submit / Replace
+                    </button>
+                </form>
+                {% endif %}
+
+            {% else %}
+
+                <a class="btn btn-outline-primary mt-3"
+                   href="{{ url_for('view_submissions',
+                                    assignment_id=a.id) }}">
+                    View submissions
+                </a>
+
+            {% endif %}
+
+        </div>
+    </div>
+</div>
+
+{% else %}
+<div class="panel text-secondary">
+    No homework has been assigned.
+</div>
+{% endfor %}
+
+{% endblock %}

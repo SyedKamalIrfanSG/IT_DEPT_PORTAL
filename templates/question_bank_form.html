@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if item else 'Add' }} question · IT Department Portal{% endblock %}
+{% block content %}
+<div class="form-card wide">
+    <div class="eyebrow">ASSESSMENT MANAGEMENT</div>
+    <h2>{{ 'Edit question' if item else 'Add to question bank' }}</h2>
+    <p class="text-secondary">Reusable questions are available only for their assigned class. Existing tests keep their own copies.</p>
+
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" for="subject">Subject</label>
+                <input class="form-control" id="subject" name="subject" maxlength="120" value="{{ form_data.get('subject', '') }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="topic">Topic</label>
+                <input class="form-control" id="topic" name="topic" maxlength="120" value="{{ form_data.get('topic', '') }}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="difficulty">Difficulty</label>
+                <select class="form-select" id="difficulty" name="difficulty" required>
+                    <option value="">Select difficulty</option>
+                    {% for level in ('easy', 'medium', 'hard') %}
+                    <option value="{{ level }}" {{ 'selected' if form_data.get('difficulty') == level else '' }}>{{ level|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="class_assignment">Assigned class</label>
+                <select class="form-select" id="class_assignment" name="class_assignment" required>
+                    <option value="">Select class</option>
+                    {% for course, year, section in class_options %}
+                    <option value="{{ course }}|{{ year }}|{{ section }}" {{ 'selected' if form_data.get('course') == course and form_data.get('year') == year and form_data.get('section') == section else '' }}>{{ course }} · {{ year }} · {{ section }}</option>
+                    {% endfor %}
+                </select>
+                <div class="form-text">Choose the exact class assignment; questions cannot be shared across unassigned classes.</div>
+                <input type="hidden" name="course" id="course" value="{{ form_data.get('course', '') }}">
+                <input type="hidden" name="year" id="year" value="{{ form_data.get('year', '') }}">
+                <input type="hidden" name="section" id="section" value="{{ form_data.get('section', '') }}">
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="prompt">Question</label>
+                <textarea class="form-control" id="prompt" name="prompt" rows="3" maxlength="5000" required>{{ form_data.get('prompt', '') }}</textarea>
+            </div>
+            {% for letter in ('a', 'b', 'c', 'd') %}
+            <div class="col-md-6">
+                <label class="form-label" for="option_{{ letter }}">Option {{ letter|upper }}</label>
+                <input class="form-control" id="option_{{ letter }}" name="option_{{ letter }}" maxlength="500" value="{{ form_data.get('option_' ~ letter, '') }}" required>
+            </div>
+            {% endfor %}
+            <div class="col-md-6">
+                <label class="form-label" for="correct">Correct answer</label>
+                <select class="form-select" id="correct" name="correct" required>
+                    <option value="">Select correct option</option>
+                    {% for letter in ('A', 'B', 'C', 'D') %}
+                    <option value="{{ letter }}" {{ 'selected' if form_data.get('correct') == letter else '' }}>Option {{ letter }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="marks">Marks</label>
+                <input class="form-control" type="number" id="marks" name="marks" min="1" max="1000" value="{{ form_data.get('marks', 1) }}" required>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">{{ 'Save changes' if item else 'Add question' }}</button>
+            <a href="{{ url_for('question_bank') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('class_assignment').addEventListener('change', (event) => {
+    const [course, year, section] = event.target.value.split('|');
+    document.getElementById('course').value = course || '';
+    document.getElementById('year').value = year || '';
+    document.getElementById('section').value = section || '';
+});
+</script>
+{% endblock %}

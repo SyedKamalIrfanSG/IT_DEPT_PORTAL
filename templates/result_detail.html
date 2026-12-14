@@ -1,0 +1,111 @@
+
+{% extends "base.html" %}
+
+{% block title %}Result Details · IT Department Portal{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">EXAMINATION RESULT</div>
+        <h2>{{ attempt.test.title }}</h2>
+        <p class="text-secondary">Detailed performance report</p>
+    </div>
+
+    <a href="{{ url_for('results') }}" class="btn btn-outline-secondary">
+        Back to Results
+    </a>
+</div>
+
+<div class="panel mb-3">
+
+    {% if current_user.role != 'student' %}
+    <h5>Student Information</h5>
+
+    <div class="row">
+        {% if current_user.role == 'professor' %}
+        <div class="col-md-4 mb-2">
+            <small class="text-secondary">Department Number</small>
+            <div><strong>{{ attempt.student.dno }}</strong></div>
+        </div>
+        {% endif %}
+        <div class="col-md-4 mb-2">
+            <small class="text-secondary">Student Name</small>
+            <div><strong>{{ attempt.student.name }}</strong></div>
+        </div>
+
+        <div class="col-md-4 mb-2">
+            <small class="text-secondary">Class</small>
+            <div>
+                <strong>
+                    {{ attempt.student.course }} ·
+                    {{ attempt.student.year }} ·
+                    {{ attempt.student.section }}
+                </strong>
+            </div>
+        </div>
+    </div>
+
+    <hr>
+    {% endif %}
+
+    <div class="eyebrow">FINAL SCORE</div>
+
+    <h2 class="text-primary">
+        {{ attempt.score }} / {{ attempt.max_score }}
+    </h2>
+
+    <p class="mb-1">
+        <strong>Subject:</strong> {{ attempt.test.subject }}
+        {% if attempt.max_score and attempt.max_score > 0 %}
+        <span class="mx-1">·</span>
+        <strong>Percentage:</strong> {{ '%.1f'|format((attempt.score or 0) * 100 / attempt.max_score) }}%
+        {% endif %}
+    </p>
+    <p class="text-secondary mb-0">
+        Submitted:
+        {{ attempt.submitted_at.strftime('%d %b %Y, %I:%M %p')
+           if attempt.submitted_at else 'Not available' }}
+    </p>
+
+</div>
+
+<h4 class="mb-3">Answer Review</h4>
+
+{% for a in attempt.answers %}
+
+<div class="panel mb-3">
+
+    <h6>
+        {{ loop.index }}. {{ a.question.prompt }}
+    </h6>
+
+    <p class="mb-2">
+        Your answer:
+        <strong>
+            {{ a.answer or 'Not answered' }}
+        </strong>
+    </p>
+
+    <p class="mb-2">
+        Correct answer:
+        <strong>{{ a.question.correct }}</strong>
+    </p>
+
+    {% if a.is_correct %}
+        <span class="badge text-bg-success">Correct</span>
+    {% else %}
+        <span class="badge text-bg-danger">Incorrect</span>
+    {% endif %}
+
+</div>
+
+{% else %}
+
+<div class="panel text-secondary">
+    No answer details available.
+</div>
+
+{% endfor %}
+
+{% endblock %}

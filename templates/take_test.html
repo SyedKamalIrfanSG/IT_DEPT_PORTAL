@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-card wide">
+    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+        <div>
+            <div class="eyebrow">ONLINE EXAMINATION</div>
+            <h2>{{ test.title }}</h2>
+            <p class="text-secondary">{{ test.subject }} · {{ test.total_marks }} marks</p>
+        </div>
+        <div class="timer" id="timer" data-deadline-ms="{{ deadline_ms }}" aria-live="polite">--:--</div>
+    </div>
+
+    <div class="alert alert-warning">
+        Your attempt is limited to one submission. Do not close or refresh this page.
+        The timer is measured from when you started the test.
+    </div>
+
+    <form method="post" id="examForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% for q in test.questions %}
+        <div class="question-box">
+            <h5>
+                {{ loop.index }}. {{ q.prompt }}
+                <span class="small text-secondary">({{ q.marks }} mark(s))</span>
+            </h5>
+            {% for letter, option in [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
+            <label class="option-line">
+                <input type="radio" name="{{ q.id }}" value="{{ letter }}">
+                <strong>{{ letter }}.</strong> {{ option }}
+            </label>
+            {% endfor %}
+        </div>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-primary btn-lg" id="submitExam">
+            Submit examination
+        </button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const timer = document.getElementById('timer');
+    const form = document.getElementById('examForm');
+    const submitButton = document.getElementById('submitExam');
+    const deadline = Number(timer.dataset.deadlineMs);
+    let autoSubmitting = false;
+
+    function tick() {
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        const minutes = Math.floor(remaining / 60);
+        const seconds = remaining % 60;
+
+        timer.textContent =
+            String(minutes).padStart(2, '0') + ':' +
+            String(seconds).padStart(2, '0');
+
+        if (remaining <= 0) {
+            if (!autoSubmitting) {
+                autoSubmitting = true;
+                submitButton.disabled = true;
+                timer.textContent = '00:00';
+                alert('Time is over. Your examination is being submitted.');
+                form.submit();
+            }
+            return;
+        }
+
+        window.setTimeout(tick, 250);
+    }
+
+    form.addEventListener('submit', (event) => {
+        if (autoSubmitting) return;
+        if (!window.confirm('Are you sure you want to submit your examination?')) {
+            event.preventDefault();
+        }
+    });
+
+    if (!Number.isFinite(deadline) || deadline <= 0) {
+        timer.textContent = 'Timer error';
+        submitButton.disabled = true;
+        return;
+    }
+
+    tick();
+})();
+</script>
+{% endblock %}

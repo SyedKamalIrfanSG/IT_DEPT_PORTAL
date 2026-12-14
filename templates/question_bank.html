@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Question Bank · IT Department Portal{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ASSESSMENT MANAGEMENT</div>
+        <h2>Question bank</h2>
+        <p class="text-secondary mb-0">
+            {% if current_user.role == 'superadmin' %}
+            View and manage all reusable questions.
+            {% else %}
+            Manage your reusable questions for assigned classes.
+            {% endif %}
+        </p>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('create_question_bank_item') }}">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Add question
+    </a>
+</div>
+
+<section class="panel mb-4" aria-label="Search question bank">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="q">Search</label>
+            <input class="form-control" id="q" name="q" value="{{ filters.q }}" placeholder="Question, subject or topic">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label" for="subject">Subject</label>
+            <input class="form-control" id="subject" name="subject" value="{{ filters.subject }}">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label" for="topic">Topic</label>
+            <input class="form-control" id="topic" name="topic" value="{{ filters.topic }}">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label" for="difficulty">Difficulty</label>
+            <select class="form-select" id="difficulty" name="difficulty">
+                <option value="">All levels</option>
+                {% for level in ('easy', 'medium', 'hard') %}
+                <option value="{{ level }}" {{ 'selected' if filters.difficulty == level else '' }}>{{ level|title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label" for="course">Course</label>
+            <select class="form-select" id="course" name="course">
+                <option value="">All courses</option>
+                {% for item in COURSES %}
+                <option value="{{ item }}" {{ 'selected' if filters.course == item else '' }}>{{ item }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label" for="year">Year</label>
+            <select class="form-select" id="year" name="year">
+                <option value="">All years</option>
+                {% for item in YEARS %}
+                <option value="{{ item }}" {{ 'selected' if filters.year == item else '' }}>{{ item }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label" for="section">Section</label>
+            <select class="form-select" id="section" name="section">
+                <option value="">All sections</option>
+                {% for item in SECTIONS %}
+                <option value="{{ item }}" {{ 'selected' if filters.section == item else '' }}>{{ item }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-auto d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Search</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('question_bank') }}">Clear</a>
+        </div>
+    </form>
+</section>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="text-secondary small">{{ items|length }} question{{ '' if items|length == 1 else 's' }}</span>
+</div>
+
+<div class="row g-3">
+    {% for item in items %}
+    <div class="col-12">
+        <article class="panel question-bank-card">
+            <div class="d-flex flex-wrap justify-content-between gap-3">
+                <div class="flex-grow-1">
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <span class="badge text-bg-primary">{{ item.subject }}</span>
+                        <span class="badge text-bg-light">{{ item.topic }}</span>
+                        <span class="badge {{ {'easy': 'text-bg-success', 'medium': 'text-bg-warning', 'hard': 'text-bg-danger'}.get(item.difficulty, 'text-bg-secondary') }}">{{ item.difficulty|title }}</span>
+                        <span class="badge text-bg-secondary">{{ item.course }} · {{ item.year }} · {{ item.section }}</span>
+                    </div>
+                    <h3 class="h5 mb-2">{{ item.prompt }}</h3>
+                    <div class="row g-2 small">
+                        {% for letter, option in [('A', item.option_a), ('B', item.option_b), ('C', item.option_c), ('D', item.option_d)] %}
+                        <div class="col-12 col-sm-6"><span class="fw-semibold">{{ letter }}.</span> {{ option }}{% if item.correct == letter %}<span class="text-success fw-semibold ms-1">(Correct)</span>{% endif %}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="small text-secondary mt-2">{{ item.marks }} mark{{ '' if item.marks == 1 else 's' }}{% if current_user.role == 'superadmin' %} · Added by {{ item.owner.name if item.owner else 'Unknown' }}{% endif %}</div>
+                </div>
+                {% if current_user.role == 'superadmin' or item.owner_id == current_user.id %}
+                <div class="d-flex align-items-start gap-2">
+                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('edit_question_bank_item', item_id=item.id) }}">Edit</a>
+                    <form method="post" action="{{ url_for('delete_question_bank_item', item_id=item.id) }}" onsubmit="return confirm('Remove this question from the bank? Tests already created will not change.')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </article>
+    </div>
+    {% else %}
+    <div class="col-12"><div class="panel text-secondary">No questions match these filters. Add a reusable question to get started.</div></div>
+    {% endfor %}
+</div>
+{% endblock %}

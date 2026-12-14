@@ -1,0 +1,10 @@
+.env
+.venv
+venv
+__pycache__
+*.py[cod]
+instance/*.db
+backups
+uploads/*
+!uploads/.gitkeep
+.git

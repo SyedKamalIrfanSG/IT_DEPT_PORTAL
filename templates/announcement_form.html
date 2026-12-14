@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if announcement is defined and announcement else 'New' }} Announcement · IT Portal{% endblock %}
+{% block content %}
+{% set editing = announcement is defined and announcement %}
+{% set values = form_values if form_values is defined else {} %}
+{% set selected_audience = values.get('audience', '') %}
+{% if not selected_audience and editing %}
+    {% if announcement.course %}
+        {% set selected_audience = announcement.course ~ '|' ~ announcement.year ~ '|' ~ announcement.section %}
+    {% else %}
+        {% set selected_audience = 'department' %}
+    {% endif %}
+{% endif %}
+
+<div class="form-card">
+    <div class="eyebrow">DEPARTMENT UPDATES</div>
+    <h2>{{ 'Edit announcement' if editing else 'New announcement' }}</h2>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label" for="announcement-title">Title</label>
+            <input id="announcement-title" class="form-control" name="title" required maxlength="180"
+                   value="{{ values.get('title', announcement.title if editing else '') }}">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="announcement-body">Message</label>
+            <textarea id="announcement-body" class="form-control" name="body" rows="6" required>{{ values.get('body', announcement.body if editing else '') }}</textarea>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="announcement-audience">Target audience</label>
+            <select id="announcement-audience" class="form-select" name="audience" required>
+                {% if current_user.role == 'superadmin' %}
+                <option value="department" {% if selected_audience == 'department' or (not selected_audience and not editing) %}selected{% endif %}>
+                    Entire department
+                </option>
+                {% endif %}
+                {% for course, year, section in class_options %}
+                {% set option_value = course ~ '|' ~ year ~ '|' ~ section %}
+                <option value="{{ option_value }}"
+                        {% if selected_audience == option_value or (not selected_audience and not editing and current_user.role == 'professor' and loop.first) %}selected{% endif %}>
+                    {{ course }} · {{ year }} · Section {{ section }}
+                </option>
+                {% endfor %}
+                {% if current_user.role == 'professor' and not class_options %}
+                <option value="" selected disabled>No assigned classes available</option>
+                {% endif %}
+            </select>
+            {% if current_user.role == 'professor' %}
+            <div class="form-text">You can only publish to classes assigned to you.</div>
+            {% else %}
+            <div class="form-text">Choose the whole department or one specific class.</div>
+            {% endif %}
+        </div>
+
+        {% if editing and announcement.created_at %}
+        <p class="small text-secondary">
+            Originally published {{ announcement.created_at.strftime('%d %b %Y, %I:%M %p') }}.
+        </p>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit"
+                    {% if current_user.role == 'professor' and not class_options %}disabled{% endif %}>
+                {{ 'Save changes' if editing else 'Publish announcement' }}
+            </button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('announcements') }}">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

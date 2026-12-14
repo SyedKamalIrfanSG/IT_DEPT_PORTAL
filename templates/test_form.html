@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card wide">
+    <div class="eyebrow">ASSESSMENT MANAGEMENT</div>
+    <h2>Create examination</h2>
+    <p class="text-secondary">Build a test for one of your assigned classes using saved questions, manual questions, or both.</p>
+
+    <form method="post" id="testForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" for="title">Test title</label>
+                <input class="form-control" id="title" name="title" maxlength="180" value="{{ form_data.get('title', '') }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="subject">Subject</label>
+                <input class="form-control" id="subject" name="subject" maxlength="120" value="{{ form_data.get('subject', '') }}" required>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label" for="class_assignment">Assigned class</label>
+                <select class="form-select" id="class_assignment" name="class_assignment" required>
+                    <option value="">Select class</option>
+                    {% for course, year, section in class_options %}
+                    <option value="{{ course }}|{{ year }}|{{ section }}" {{ 'selected' if form_data.get('course') == course and form_data.get('year') == year and form_data.get('section') == section else '' }}>{{ course }} · {{ year }} · Section {{ section }}</option>
+                    {% endfor %}
+                </select>
+                <input type="hidden" name="course" id="course" value="{{ form_data.get('course', '') }}">
+                <input type="hidden" name="year" id="year" value="{{ form_data.get('year', '') }}">
+                <input type="hidden" name="section" id="section" value="{{ form_data.get('section', '') }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="duration">Time limit (minutes)</label>
+                <input class="form-control" type="number" id="duration" name="duration" min="1" max="600" value="{{ form_data.get('duration', 20) }}" required>
+                <div class="form-text">Allowed range: 1 to 600 minutes.</div>
+            </div>
+        </div>
+
+        <hr class="my-4">
+        <section aria-labelledby="bank-questions-title">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h4 id="bank-questions-title" class="mb-1">Select from question bank</h4>
+                    <p class="text-secondary mb-0">Only your questions for the selected class and subject can be used. The test stores an independent copy.</p>
+                </div>
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('create_question_bank_item') }}" target="_blank" rel="noopener">Add bank question</a>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-sm-6">
+                    <label class="form-label" for="bankSearch">Search bank questions</label>
+                    <input class="form-control" id="bankSearch" placeholder="Search prompt or topic">
+                </div>
+                <div class="col-sm-3">
+                    <label class="form-label" for="bankDifficulty">Difficulty</label>
+                    <select class="form-select" id="bankDifficulty">
+                        <option value="">Any difficulty</option>
+                        <option value="easy">Easy</option>
+                        <option value="medium">Medium</option>
+                        <option value="hard">Hard</option>
+                    </select>
+                </div>
+                <div class="col-sm-3 d-flex align-items-end">
+                    <span class="small text-secondary mb-2" id="bankMatchCount"></span>
+                </div>
+            </div>
+            <div class="question-bank-picker" id="bankQuestionList">
+                {% set selected_bank_ids = form_data.getlist('bank_question_ids') if form_data.getlist is defined else [] %}
+                {% for item in question_bank_items %}
+                <label class="question-bank-picker-item" data-bank-item
+                       data-prompt="{{ item.prompt|lower }}"
+                       data-topic="{{ item.topic|lower }}"
+                       data-subject="{{ item.subject|lower }}"
+                       data-difficulty="{{ item.difficulty }}"
+                       data-course="{{ item.course }}"
+                       data-year="{{ item.year }}"
+                       data-section="{{ item.section }}">
+                    <input class="form-check-input mt-1" type="checkbox" name="bank_question_ids" value="{{ item.id }}" {{ 'checked' if item.id|string in selected_bank_ids else '' }}>
+                    <span class="flex-grow-1">
+                        <span class="d-flex flex-wrap gap-2 align-items-center mb-1">
+                            <strong>{{ item.subject }} · {{ item.topic }}</strong>
+                            <span class="badge text-bg-light">{{ item.difficulty|title }}</span>
+                            <span class="small text-secondary">{{ item.course }} · {{ item.year }} · {{ item.section }}</span>
+                        </span>
+                        <span class="d-block">{{ item.prompt }}</span>
+                        <span class="small text-secondary">Correct: {{ item.correct }} · {{ item.marks }} mark{{ '' if item.marks == 1 else 's' }}</span>
+                    </span>
+                </label>
+                {% else %}
+                <div class="text-secondary small py-3">No available bank questions yet. Add one above, then return to this form.</div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <hr class="my-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="mb-1">Add questions manually</h4>
+                <p class="text-secondary mb-0">Each manual question needs four options and one correct answer. Leave a card blank to ignore it.</p>
+            </div>
+            <button type="button" class="btn btn-outline-primary" id="addQuestion">+ Add manual question</button>
+        </div>
+
+        <div id="questionsContainer">
+            <section class="question-box builder-question" data-question>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0 question-heading">Manual question 1</h5>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-question" disabled>Remove</button>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Question</label>
+                    <textarea class="form-control" name="prompt[]" rows="2" maxlength="5000" placeholder="Enter the question"></textarea>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6"><label class="form-label">Option A</label><input class="form-control" name="option_a[]" maxlength="500"></div>
+                    <div class="col-md-6"><label class="form-label">Option B</label><input class="form-control" name="option_b[]" maxlength="500"></div>
+                    <div class="col-md-6"><label class="form-label">Option C</label><input class="form-control" name="option_c[]" maxlength="500"></div>
+                    <div class="col-md-6"><label class="form-label">Option D</label><input class="form-control" name="option_d[]" maxlength="500"></div>
+                    <div class="col-md-6">
+                        <label class="form-label">Correct answer</label>
+                        <select class="form-select" name="correct[]">
+                            <option value="">Select correct option</option>
+                            <option value="A">Option A</option><option value="B">Option B</option>
+                            <option value="C">Option C</option><option value="D">Option D</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Marks</label>
+                        <input class="form-control" type="number" name="marks[]" min="1" max="1000" value="1">
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <hr class="my-4">
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="published" name="published" value="1" {{ 'checked' if form_data.get('published', '1') else '' }}>
+            <label class="form-check-label" for="published">Publish test immediately</label>
+        </div>
+        <p class="form-text mb-4">Results remain hidden until at least one student submits and you release them from the Tests page.</p>
+
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary btn-lg">Create test</button>
+            <a href="{{ url_for('tests') }}" class="btn btn-outline-secondary btn-lg">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const form = document.getElementById('testForm');
+    const container = document.getElementById('questionsContainer');
+    const addButton = document.getElementById('addQuestion');
+    const bankItems = [...document.querySelectorAll('[data-bank-item]')];
+    const classSelect = document.getElementById('class_assignment');
+    const subjectInput = document.getElementById('subject');
+    const bankSearch = document.getElementById('bankSearch');
+    const difficultyFilter = document.getElementById('bankDifficulty');
+    const matchCount = document.getElementById('bankMatchCount');
+
+    function updateBankItems() {
+        const [course, year, section] = classSelect.value.split('|');
+        const subject = subjectInput.value.trim().toLocaleLowerCase();
+        const search = bankSearch.value.trim().toLocaleLowerCase();
+        let visibleCount = 0;
+        bankItems.forEach((card) => {
+            const checkbox = card.querySelector('input[type="checkbox"]');
+            const classMatches = course && card.dataset.course === course &&
+                card.dataset.year === year && card.dataset.section === section;
+            const subjectMatches = subject && card.dataset.subject === subject;
+            const searchMatches = !search ||
+                card.dataset.prompt.includes(search) || card.dataset.topic.includes(search);
+            const difficultyMatches = !difficultyFilter.value ||
+                card.dataset.difficulty === difficultyFilter.value;
+            const eligible = Boolean(classMatches && subjectMatches);
+            card.hidden = !eligible || !searchMatches || !difficultyMatches;
+            checkbox.disabled = !eligible;
+            if (!card.hidden) visibleCount += 1;
+        });
+        matchCount.textContent = `${visibleCount} available`;
+    }
+
+    function updateQuestions() {
+        const cards = [...container.querySelectorAll('[data-question]')];
+        cards.forEach((card, index) => {
+            card.querySelector('.question-heading').textContent = `Manual question ${index + 1}`;
+            card.querySelector('.remove-question').disabled = cards.length === 1;
+        });
+    }
+
+    classSelect.addEventListener('change', (event) => {
+        const [course, year, section] = event.target.value.split('|');
+        document.getElementById('course').value = course || '';
+        document.getElementById('year').value = year || '';
+        document.getElementById('section').value = section || '';
+        updateBankItems();
+    });
+    subjectInput.addEventListener('input', updateBankItems);
+    bankSearch.addEventListener('input', updateBankItems);
+    difficultyFilter.addEventListener('change', updateBankItems);
+
+    addButton.addEventListener('click', () => {
+        const clone = container.querySelector('[data-question]').cloneNode(true);
+        clone.querySelectorAll('input, textarea').forEach((field) => {
+            field.value = field.name === 'marks[]' ? '1' : '';
+        });
+        clone.querySelectorAll('select').forEach((field) => field.selectedIndex = 0);
+        container.appendChild(clone);
+        updateQuestions();
+        clone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    container.addEventListener('click', (event) => {
+        const button = event.target.closest('.remove-question');
+        if (!button || button.disabled) return;
+        button.closest('[data-question]').remove();
+        updateQuestions();
+    });
+
+    form.addEventListener('submit', (event) => {
+        const manualCards = [...container.querySelectorAll('[data-question]')];
+        const partialManualQuestion = manualCards.some((card) => {
+            const fields = [...card.querySelectorAll('input, textarea, select')];
+            const hasValue = fields.some((field) => field.value.trim());
+            const hasMissingValue = fields.some((field) => !field.value.trim());
+            return hasValue && hasMissingValue;
+        });
+        const hasSelectedBankQuestion = bankItems.some((card) =>
+            card.querySelector('input[type="checkbox"]').checked
+        );
+        const hasManualQuestion = manualCards.some((card) =>
+            card.querySelector('textarea').value.trim()
+        );
+        if (partialManualQuestion) {
+            event.preventDefault();
+            alert('Complete every field in a manual question, or leave the entire card blank.');
+        } else if (!hasSelectedBankQuestion && !hasManualQuestion) {
+            event.preventDefault();
+            alert('Select at least one bank question or add a manual question.');
+        }
+    });
+
+    updateQuestions();
+    updateBankItems();
+})();
+</script>
+{% endblock %}

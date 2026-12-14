@@ -1,0 +1,31 @@
+# Build notes — document workflows
+
+## Added
+
+- A local, offline document-to-MCQ workflow for professors and the HOD under **Tests → Generate quiz from document**.
+- A question-count prompt (1–50 per batch), source excerpts, individual question selection, Select All/Clear Selection, repeat generation, selection preservation between batches, and the **Publish All Generated Questions** action.
+- A test is created only from approved questions. It remains a draft unless the staff member explicitly checks **Publish test immediately**.
+- A bulk student roster workflow under **Manage Students → Bulk add students**, with extracted-row review, editable fields, selection, duplicate checks, class authorization and secure random initial passwords when no password column is provided.
+- Existing manual test creation and individual manual student registration remain available.
+
+## Local processing and supported formats
+
+- Quiz/source text extraction: PDF, DOCX, PPTX, TXT, CSV, TSV, XLSX, XLS and XLSM. Legacy DOC uses antiword or LibreOffice; legacy PPT uses LibreOffice.
+- Student roster extraction: the same document/spreadsheet formats, with a header-based parser and a simple PDF-style whitespace-row fallback.
+- No paid API, API key, hosted LLM or external inference call is used.
+- The question engine is lightweight rule-based NLP (definition-pattern detection, key-term extraction and sentence completion). It is not equivalent to a large generative language model. It may produce fewer questions than requested when the source lacks enough distinct facts. Professors must review all questions and answers.
+- Scanned/image-only PDFs and images are not OCR processed. Convert them to searchable text/PDF before uploading. Legacy formats require the optional local utilities noted above.
+
+## Data protection and compatibility
+
+- The new workflows do not add database tables or columns and do not rewrite existing records.
+- Drafts and import previews are stored as temporary JSON files under `instance/document_staging`, protected by a random 128-bit token and an owner check. Abandoned staging files older than 24 hours are cleaned when another stage is written.
+- Student records are not inserted until the user confirms the preview. Existing DNos, duplicate rows, invalid class values and professor access violations are skipped.
+- Back up the existing database and upload folder before replacing the application code, as described in README.md.
+
+## Validation performed in this build environment
+
+- Python syntax compilation passed.
+- Five document-tools unit tests passed.
+- All Jinja templates parsed successfully.
+- Flask route-level integration could not be run here because Flask and its extensions were not available in the offline build environment. Install `requirements.txt` and test with representative accounts before college deployment.

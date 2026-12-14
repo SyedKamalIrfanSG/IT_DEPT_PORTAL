@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ event.title }} · Academic Calendar{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ACADEMIC EVENT</div>
+        <h2>{{ event.title }}</h2>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('academic_calendar') }}">
+        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Back to calendar
+    </a>
+</div>
+
+<article class="panel">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="badge text-bg-{{ category_colors.get(event.category, 'secondary') }}">{{ category_label }}</span>
+        <span class="badge {{ 'text-bg-info' if not event.course else 'text-bg-primary' }}">
+            {{ 'Department-wide' if not event.course else event.course ~ ' · ' ~ event.year ~ ' · Section ' ~ event.section }}
+        </span>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="small text-secondary">Date</div>
+            <strong><i class="bi bi-calendar-event me-1" aria-hidden="true"></i>{{ event.event_date.strftime('%A, %d %B %Y') }}</strong>
+        </div>
+        <div class="col-md-6">
+            <div class="small text-secondary">Time (IST)</div>
+            <strong>
+                {% if event.start_time and event.end_time %}
+                {{ event.start_time.strftime('%I:%M %p') }} – {{ event.end_time.strftime('%I:%M %p') }}
+                {% else %}
+                All day
+                {% endif %}
+            </strong>
+        </div>
+    </div>
+
+    <h3 class="h5">Details</h3>
+    <p class="announcement-message mb-4">{{ event.description or 'No additional description provided.' }}</p>
+
+    <div class="d-flex flex-wrap gap-3 small text-secondary border-top pt-3">
+        <span><i class="bi bi-person me-1" aria-hidden="true"></i>Created by {{ event.creator.name if event.creator else 'Unknown' }}</span>
+        <span><i class="bi bi-clock me-1" aria-hidden="true"></i>{{ event.created_at.strftime('%d %b %Y, %I:%M %p') }} IST</span>
+    </div>
+
+    {% if can_manage %}
+    <div class="d-flex flex-wrap gap-2 border-top mt-3 pt-3">
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('edit_academic_event', event_id=event.id) }}">
+            <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit event
+        </a>
+        <form method="post" action="{{ url_for('delete_academic_event', event_id=event.id) }}"
+              onsubmit="return confirm('Delete this academic event? This action cannot be undone.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger" type="submit">
+                <i class="bi bi-trash me-1" aria-hidden="true"></i>Delete event
+            </button>
+        </form>
+    </div>
+    {% endif %}
+</article>
+{% endblock %}
