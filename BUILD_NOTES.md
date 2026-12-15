@@ -29,3 +29,11 @@
 - Five document-tools unit tests passed.
 - All Jinja templates parsed successfully.
 - Flask route-level integration is now exercised by `tests/test_phase4_5_workflows.py` and the existing role-access suite in GitHub Actions. The successful main-branch run on 2026-12-15 executed all 36 tests, including the Phase 4/5 workflows, with no failures. This verifies repository behavior against isolated SQLite fixtures; it does not replace production acceptance against the college's PostgreSQL instance, HTTPS domain, persistent file volume and real user accounts.
+
+
+## Phase 6 — final integration and deployment readiness
+
+- Added `deployment_check.py`, a production preflight utility that checks production mode, secret length, PostgreSQL, secure cookies, writable upload storage, database connectivity, required tables and an active HOD account.
+- Added smoke coverage for the database health endpoint and the deployment preflight requirements.
+- Documented the ordered release procedure, existing-data backup precautions, role-based acceptance walkthrough and the explicit boundary between repository verification and college-hosted production acceptance.
+- The preflight checker is intended to run after environment configuration and database initialization; it does not create accounts, modify academic records, migrate data or perform a backup restore.
