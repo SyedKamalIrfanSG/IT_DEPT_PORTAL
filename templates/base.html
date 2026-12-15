@@ -234,6 +234,7 @@
         if (icon) icon.className = dark ? "bi bi-sun me-2" : "bi bi-moon-stars me-2";
         if (button) button.setAttribute("aria-pressed", String(dark));
         try { localStorage.setItem("it-portal-theme", dark ? "dark" : "light"); } catch (_) {}
+        window.dispatchEvent(new CustomEvent("portal-theme-change", { detail: { theme: dark ? "dark" : "light" } }));
     }
     let saved = "light";
     try { saved = localStorage.getItem("it-portal-theme") || "light"; } catch (_) {}
