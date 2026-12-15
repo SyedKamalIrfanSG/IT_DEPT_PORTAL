@@ -3989,6 +3989,7 @@ def examination_analytics():
         "year": request.args.get("year", "").strip(),
         "section": request.args.get("section", "").strip(),
         "subject": request.args.get("subject", "").strip(),
+        "test_id": request.args.get("test_id", "").strip(),
         "date_from": request.args.get("date_from", "").strip(),
         "date_to": request.args.get("date_to", "").strip()
     }
@@ -4053,7 +4054,15 @@ def examination_analytics():
             Test.title
         ).all()
 
+    allowed_test_ids = {test.id for test in test_options}
+    if filters["test_id"]:
+        if not filters["test_id"].isdecimal() or int(filters["test_id"]) not in allowed_test_ids:
+            filters["test_id"] = ""
+            flash("The selected test is not available in your analytics scope.", "warning")
+
     def apply_analytics_filters(query):
+        if filters["test_id"]:
+            query = query.filter(Test.id == int(filters["test_id"]))
         if current_user.role != "student":
             if filters["course"]:
                 query = query.filter(Test.course == filters["course"])
@@ -4161,6 +4170,7 @@ def examination_analytics():
             and (not filters["year"] or test.year == filters["year"])
             and (not filters["section"] or test.section == filters["section"])
             and (not filters["subject"] or test.subject == filters["subject"])
+            and (not filters["test_id"] or str(test.id) == filters["test_id"])
         )
     ]
 
@@ -4209,11 +4219,13 @@ def examination_analytics():
         "student_improvement": {"labels": [], "values": []},
         "professor_class": {"labels": [], "values": []},
         "professor_subject": {"labels": [], "values": []},
-        "professor_class_trend": {"labels": [], "values": []},
+        "professor_class_trend": {"labels": [], "datasets": []},
+        "professor_class_distribution": {"labels": [], "values": []},
         "professor_score_distribution": {"labels": [], "values": []},
         "admin_course": {"labels": [], "values": []},
         "admin_year": {"labels": [], "values": []},
         "admin_class": {"labels": [], "values": []},
+        "admin_class_distribution": {"labels": [], "values": []},
         "admin_subject": {"labels": [], "values": []},
         "admin_trend": {"labels": [], "values": []},
         "admin_score_distribution": {"labels": [], "values": []}
@@ -4253,6 +4265,37 @@ def examination_analytics():
             "labels": [datetime.strptime(key, "%Y-%m").strftime("%b %Y") for key in keys],
             "values": [round(buckets[key]["total"] / buckets[key]["count"], 1) for key in keys]
         }
+
+    def monthly_class_trend(source_attempts):
+        buckets = {}
+        for item in source_attempts:
+            value = percentages.get(item.id)
+            submitted = item.submitted_at
+            if value is None or submitted is None:
+                continue
+            class_key = (
+                item.test.course or "Unassigned",
+                item.test.year or "Unassigned",
+                item.test.section or "—"
+            )
+            month_key = submitted.strftime("%Y-%m")
+            entry = buckets.setdefault(class_key, {})
+            month = entry.setdefault(month_key, {"total": 0.0, "count": 0})
+            month["total"] += value
+            month["count"] += 1
+        months = sorted({month for values in buckets.values() for month in values})
+        labels = [datetime.strptime(month, "%Y-%m").strftime("%b %Y") for month in months]
+        datasets = []
+        for class_key, values in sorted(buckets.items()):
+            datasets.append({
+                "label": f"{class_key[0]} · {class_key[1]} · Section {class_key[2]}",
+                "values": [
+                    round(values[month]["total"] / values[month]["count"], 1)
+                    if month in values else None
+                    for month in months
+                ]
+            })
+        return {"labels": labels, "datasets": datasets}
 
     if current_user.role == "student":
         subject_performance = grouped_performance(
@@ -4307,7 +4350,11 @@ def examination_analytics():
             "labels": [item["label"] for item in subject_performance],
             "values": [round(item["average_percentage"], 1) for item in subject_performance]
         }
-        chart_data["professor_class_trend"] = monthly_trend(attempts)
+        chart_data["professor_class_trend"] = monthly_class_trend(attempts)
+        chart_data["professor_class_distribution"] = {
+            "labels": [item["label"] for item in class_performance],
+            "values": [round(item["average_percentage"], 1) for item in class_performance]
+        }
         chart_data["professor_score_distribution"] = score_distribution(attempts)
 
         published_tests = [
@@ -4372,6 +4419,10 @@ def examination_analytics():
             lambda attempt: attempt.test.subject or "General"
         )
         chart_data["admin_class"] = {
+            "labels": [item["label"] for item in class_performance],
+            "values": [round(item["average_percentage"], 1) for item in class_performance]
+        }
+        chart_data["admin_class_distribution"] = {
             "labels": [item["label"] for item in class_performance],
             "values": [round(item["average_percentage"], 1) for item in class_performance]
         }
