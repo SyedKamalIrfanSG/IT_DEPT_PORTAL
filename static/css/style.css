@@ -245,3 +245,76 @@ body.dark-mode .analytics-secondary-chart{border-color:var(--line)}
 body.dark-mode .calendar-summary-icon{background:#293b5d;color:#a9beff}
 body.dark-mode .calendar-day-add{color:#b6c8ff;background:#293b5d}
 @media(hover:hover){.calendar-day-add{opacity:0}.academic-calendar-day:hover .calendar-day-add,.calendar-day-add:focus{opacity:1}}
+
+
+/* Phase 1: complete dark-theme coverage for remaining components */
+body.dark-mode .auth-layout,
+body.dark-mode .auth-form-panel,
+body.dark-mode .auth-account-help,
+body.dark-mode .faculty-class-card,
+body.dark-mode .professor-class-card,
+body.dark-mode .professor-quick-actions-panel,
+body.dark-mode .professor-quick-action,
+body.dark-mode .admin-feed-item,
+body.dark-mode .admin-activity-row,
+body.dark-mode .student-upcoming-card,
+body.dark-mode .student-academic-activity{
+    background:#1b2638;
+    border-color:var(--line);
+    color:var(--ink);
+}
+body.dark-mode .auth-form-heading h2,
+body.dark-mode .auth-account-help strong,
+body.dark-mode .faculty-class-card h3,
+body.dark-mode .professor-quick-action h5,
+body.dark-mode .dashboard-quick-action h5{
+    color:var(--heading);
+}
+body.dark-mode .auth-form-panel .form-control,
+body.dark-mode .auth-form-panel .form-select{
+    background:#172235;
+    border-color:#3a4a63;
+    color:var(--ink);
+}
+body.dark-mode .auth-account-help p,
+body.dark-mode .auth-registration-note{
+    color:var(--muted);
+}
+body.dark-mode .professor-quick-action p{color:var(--muted)}
+body.dark-mode .professor-quick-action:hover{
+    background:linear-gradient(135deg,#07172f 0%,#102d61 100%);
+    border-color:#42e8ff;
+}
+body.dark-mode .table tbody tr:hover{
+    --bs-table-bg:#26354c;
+    background:#26354c;
+}
+body.dark-mode .text-bg-light{
+    background:#293951!important;
+    color:#e8edf7!important;
+}
+body.dark-mode .modal-content,
+body.dark-mode .card,
+body.dark-mode .list-group-item{
+    background:#1b2638;
+    border-color:var(--line);
+    color:var(--ink);
+}
+body.dark-mode .modal-header,
+body.dark-mode .modal-footer{border-color:var(--line)}
+body.dark-mode .form-check-input{
+    background-color:#172235;
+    border-color:#71819b;
+}
+body.dark-mode .form-check-input:checked{
+    background-color:var(--blue);
+    border-color:var(--blue);
+}
+body.dark-mode .academic-calendar-day .small.text-secondary{color:var(--muted)!important}
+.calendar-more-events{
+    display:block;
+    padding:3px 6px;
+    color:var(--muted);
+    font-size:.67rem;
+    font-weight:700;
+}
