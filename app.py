@@ -4458,6 +4458,7 @@ def examination_analytics():
         unattempted_students=unattempted_students,
         chart_data=chart_data,
         filters=filters,
+        test_options=test_options,
         course_options=sorted({test.course for test in test_options}),
         year_options=sorted({test.year for test in test_options}),
         section_options=sorted({test.section for test in test_options}),
