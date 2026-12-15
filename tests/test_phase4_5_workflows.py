@@ -250,7 +250,8 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Password reset", response.data)
-        self.assertIn(b"Dashboard", self.login("P45-PROFA", "RecoveredPassword123"))
+        login_response = self.login("P45-PROFA", "RecoveredPassword123")
+        self.assertIn(b"Dashboard", login_response.data)
 
     def test_upload_rejects_disallowed_extension_without_creating_record(self):
         self.login("P45-PROFA", "ProfessorPassword123")
