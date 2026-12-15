@@ -280,6 +280,7 @@
         <div class="panel h-100">
             <div class="panel-head"><h3 class="h5 mb-0">Class-wise performance</h3></div>
             <div class="analytics-chart-frame"><canvas id="professor-class-chart" aria-label="Average percentage by assigned class"></canvas></div>
+            <div class="analytics-secondary-chart"><h4 class="h6">Subject-wise average performance</h4><div class="analytics-chart-frame"><canvas id="professor-subject-chart" aria-label="Average percentage by subject"></canvas></div></div>
             <div class="analytics-secondary-chart"><h4 class="h6">Monthly average trend</h4><div class="analytics-chart-frame"><canvas id="professor-class-line" aria-label="Monthly average percentage trend"></canvas></div></div>
             <div class="analytics-secondary-chart"><h4 class="h6">Score distribution</h4><div class="analytics-chart-frame"><canvas id="professor-class-pie" aria-label="Submitted attempts grouped by score range"></canvas></div></div>
             <div class="table-responsive">
@@ -414,6 +415,7 @@
             { id: 'student-improvement-chart', key: 'student_improvement', label: 'Percentage', type: 'line' },
             { id: 'student-subject-pie', key: 'student_subject', label: 'Average percentage', type: 'doughnut' },
             { id: 'professor-class-chart', key: 'professor_class', label: 'Average percentage', type: 'bar' },
+            { id: 'professor-subject-chart', key: 'professor_subject', label: 'Average percentage', type: 'bar' },
             { id: 'professor-class-line', key: 'professor_class_trend', label: 'Monthly average percentage', type: 'line' },
             { id: 'professor-class-pie', key: 'professor_score_distribution', label: 'Submitted attempts', type: 'doughnut' },
             { id: 'admin-course-chart', key: 'admin_course', label: 'Average percentage', type: 'bar' },
