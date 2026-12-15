@@ -5670,10 +5670,18 @@ def create_academic_event():
         flash("Academic event created.", "success")
         return redirect(url_for("academic_event_detail", event_id=event.id))
 
+    initial_date = request.args.get("date", "").strip()
+    try:
+        if initial_date:
+            initial_date = date_type.fromisoformat(initial_date).isoformat()
+    except ValueError:
+        initial_date = ""
+
     return render_template(
         "academic_event_form.html",
         class_options=class_options,
-        category_labels=ACADEMIC_EVENT_CATEGORIES
+        category_labels=ACADEMIC_EVENT_CATEGORIES,
+        form_values={"event_date": initial_date} if initial_date else {}
     )
 
 
