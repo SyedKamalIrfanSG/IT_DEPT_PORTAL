@@ -58,6 +58,8 @@ class PortalApplicationSmokeTests(unittest.TestCase):
         self.assertEqual(canvas_ids, chart_ids)
         self.assertNotIn("question-results-scroll", template)
         self.assertNotIn("Question-wise accuracy", template)
+        self.assertIn("portal-theme-change", template)
+        self.assertIn("applyChartTheme", template)
 
     def test_production_cookie_defaults_are_secure(self):
         # Production mode is selected from the environment before app creation.
