@@ -168,7 +168,8 @@
                         <div class="profile-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></div>
                         <div class="min-w-0">
                             <strong class="d-block text-truncate">{{ current_user.name }}</strong>
-                            <span class="small text-secondary">{{ current_user.role|title }}</span>
+                            <span class="small text-secondary d-block">{{ current_user.role|title }}</span>
+                            <span class="small text-secondary">Username: {{ current_user.dno }}</span>
                         </div>
                     </div>
                     <a class="dropdown-item rounded-2 py-2" href="{{ url_for('change_password') }}">
