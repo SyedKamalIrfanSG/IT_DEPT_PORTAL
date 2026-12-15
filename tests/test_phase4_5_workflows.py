@@ -78,6 +78,14 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
 
     def setUp(self):
         self.client = app.test_client()
+        # Each test starts with independent throttle and credential state.
+        with app.app_context():
+            LoginEvent.query.delete()
+            professor = db.session.get(User, self.professor_a_id)
+            professor.password_hash = generate_password_hash("ProfessorPassword123")
+            professor.recovery_question = None
+            professor.recovery_answer_hash = None
+            db.session.commit()
 
     def login(self, dno, password):
         return self.client.post(
