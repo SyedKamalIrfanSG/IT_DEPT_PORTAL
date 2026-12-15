@@ -157,7 +157,15 @@ IT_Department_Academic_Portal/
 - Configure database and upload backups and periodically test restoration.
 - Agree with college IT on privacy, retention, access, incident response, and who may view student records.
 
-## Phase 2 improvements
+## Phase 2 completion
+
+- A top-right profile dropdown shows the signed-in user's name, role and username, with password change and logout actions.
+- Dark/light mode can be toggled from the profile menu, persists in browser local storage, and broadcasts a theme-change event so analytics charts update without a page-specific toggle.
+- The academic calendar provides month, week and upcoming-event views, previous/next navigation, a Today shortcut, event-category labels, event detail pages and a compact overflow treatment for busy dates.
+- The interface uses responsive Bootstrap layouts and mobile breakpoints for smaller screens.
+- Automated smoke tests protect the profile menu, persistent theme controls, calendar views and responsive/dark-theme styles.
+
+## Phase 2 analytics and workflow hardening
 
 - Analytics supports a direct test filter in addition to course, year, section, subject and submission-date filters. A selected test is checked against the current role's allowed test set before any results are queried.
 - Professor analytics includes per-class monthly average trends and a class-average distribution chart; HOD analytics includes a class-average distribution chart. These charts use submitted, valid scored attempts and respect the active filters.
