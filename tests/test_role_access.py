@@ -3,7 +3,7 @@ import unittest
 
 from werkzeug.security import generate_password_hash
 
-from app import app, db, User, ProfessorClass
+from app import app, db, User, ProfessorClass, Test, Attempt, Assignment, Submission
 
 
 class RoleAccessTests(unittest.TestCase):
@@ -116,6 +116,126 @@ class RoleAccessTests(unittest.TestCase):
         response = self.client.get("/calendar/events/create?date=2026-12-20")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'value="2026-12-20"', response.data)
+
+
+    def test_analytics_test_filter_limits_results_to_selected_test(self):
+        with app.app_context():
+            professor = User.query.filter_by(dno="CI-PROF").first()
+            student = User.query.filter_by(dno="CI-STUDENT").first()
+            first = Test(
+                title="Analytics Test One", subject="Programming",
+                course="BCA", year="First Year", section="A",
+                total_marks=10, published=True, release_results=True,
+                created_by=professor.id,
+            )
+            second = Test(
+                title="Analytics Test Two", subject="Database",
+                course="BCA", year="First Year", section="A",
+                total_marks=10, published=True, release_results=True,
+                created_by=professor.id,
+            )
+            db.session.add_all([first, second])
+            db.session.flush()
+            db.session.add_all([
+                Attempt(test_id=first.id, student_id=student.id, score=8,
+                        max_score=10, status="submitted"),
+                Attempt(test_id=second.id, student_id=student.id, score=5,
+                        max_score=10, status="submitted"),
+            ])
+            db.session.commit()
+            selected_id = first.id
+        self.login("CI-PROF", "ProfessorPass123")
+        response = self.client.get(f"/analytics?test_id={selected_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"80.0%", response.data)
+        self.assertNotIn(b"50.0%", response.data)
+
+    def test_professor_analytics_cannot_select_another_professors_test(self):
+        with app.app_context():
+            other = User(
+                dno="CI-OTHER", name="Other Professor",
+                password_hash=generate_password_hash("OtherPass123"),
+                role="professor",
+            )
+            db.session.add(other)
+            db.session.flush()
+            test = Test(
+                title="Private Other Test", subject="Security",
+                course="BCA", year="First Year", section="A",
+                total_marks=10, published=True, release_results=True,
+                created_by=other.id,
+            )
+            db.session.add(test)
+            db.session.commit()
+            other_test_id = test.id
+        self.login("CI-PROF", "ProfessorPass123")
+        response = self.client.get(f"/analytics?test_id={other_test_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b"Private Other Test", response.data)
+        self.assertIn(b"selected test is not available", response.data.lower())
+
+    def test_assignment_submission_and_grading_are_class_scoped(self):
+        with app.app_context():
+            professor = User.query.filter_by(dno="CI-PROF").first()
+            assignment = Assignment(
+                title="Phase 2 Assignment", description="Workflow test",
+                subject="Programming", course="BCA", year="First Year",
+                section="A", created_by=professor.id,
+            )
+            db.session.add(assignment)
+            db.session.flush()
+            student = User.query.filter_by(dno="CI-STUDENT").first()
+            submission = Submission(
+                assignment_id=assignment.id, student_id=student.id,
+                filename="ci-submission.txt", original_name="submission.txt",
+            )
+            db.session.add(submission)
+            db.session.commit()
+            assignment_id, submission_id = assignment.id, submission.id
+        self.login("CI-PROF", "ProfessorPass123")
+        response = self.client.get(f"/assignments/{assignment_id}/submissions")
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            f"/submissions/{submission_id}/grade",
+            data={"marks": "9.5", "feedback": "Good work"},
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        with app.app_context():
+            saved = db.session.get(Submission, submission_id)
+            self.assertEqual(saved.marks, 9.5)
+            self.assertEqual(saved.feedback, "Good work")
+
+    def test_professor_cannot_grade_submission_outside_assigned_class(self):
+        with app.app_context():
+            student = User(
+                dno="CI-STUDENT-B", name="Other Class Student",
+                password_hash=generate_password_hash("StudentPass456"),
+                role="student", course="BCA", year="First Year", section="B",
+            )
+            professor = User.query.filter_by(dno="CI-PROF").first()
+            db.session.add(student)
+            db.session.flush()
+            assignment = Assignment(
+                title="Other Section Work", subject="Programming",
+                course="BCA", year="First Year", section="B",
+                created_by=professor.id,
+            )
+            db.session.add(assignment)
+            db.session.flush()
+            submission = Submission(
+                assignment_id=assignment.id, student_id=student.id,
+                filename="ci-other.txt", original_name="other.txt",
+            )
+            db.session.add(submission)
+            db.session.commit()
+            submission_id = submission.id
+        self.login("CI-PROF", "ProfessorPass123")
+        response = self.client.post(
+            f"/submissions/{submission_id}/grade",
+            data={"marks": "10", "feedback": "Unauthorized"},
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_professor_can_view_students_in_assigned_class(self):
         self.login("CI-PROF", "ProfessorPass123")
