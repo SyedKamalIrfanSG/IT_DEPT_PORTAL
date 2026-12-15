@@ -18,7 +18,67 @@
     </a>
 </div>
 
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="panel h-100">
+            <div class="small text-secondary">Class strength</div>
+            <div class="fs-3 fw-semibold">{{ total_students }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="panel h-100">
+            <div class="small text-secondary">Submitted</div>
+            <div class="fs-3 fw-semibold text-primary">{{ submitted_count }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="panel h-100">
+            <div class="small text-secondary">Awaiting grading</div>
+            <div class="fs-3 fw-semibold text-warning">{{ awaiting_grading_count }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="panel h-100">
+            <div class="small text-secondary">Graded</div>
+            <div class="fs-3 fw-semibold text-success">{{ graded_count }}</div>
+        </div>
+    </div>
+</div>
+
+{% if pending_students %}
+<section class="panel mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h5 class="mb-1">Not submitted</h5>
+            <p class="small text-secondary mb-0">{{ pending_students|length }} student(s) have not submitted this work.</p>
+        </div>
+        <span class="badge text-bg-danger">{{ pending_students|length }} pending</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>DNo.</th><th>Student</th><th>Course</th><th>Year</th><th>Section</th><th>Status</th></tr></thead>
+            <tbody>
+            {% for student in pending_students %}
+                <tr>
+                    <td class="fw-semibold">{{ student.dno }}</td>
+                    <td>{{ student.name }}</td>
+                    <td>{{ student.course }}</td>
+                    <td>{{ student.year }}</td>
+                    <td>{{ student.section }}</td>
+                    <td><span class="badge text-bg-danger">Not submitted</span></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
 <div class="panel table-responsive">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h5 class="mb-0">Submitted work</h5>
+        <span class="small text-secondary">{{ submitted_count }} submission(s)</span>
+    </div>
     <table class="table align-middle">
 
         <thead>
