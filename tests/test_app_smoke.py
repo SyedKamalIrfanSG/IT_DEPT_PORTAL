@@ -89,5 +89,15 @@ class PortalApplicationSmokeTests(unittest.TestCase):
         self.assertEqual(app.config["SESSION_COOKIE_SAMESITE"], "Lax")
 
 
+    def test_security_headers_and_session_protection_are_enabled(self):
+        response = app.test_client().get("/")
+        self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(response.headers.get("X-Frame-Options"), "SAMEORIGIN")
+        self.assertEqual(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
+        self.assertIn("camera=()", response.headers.get("Permissions-Policy", ""))
+        from app import login_manager
+        self.assertEqual(login_manager.session_protection, "strong")
+
+
 if __name__ == "__main__":
     unittest.main()
