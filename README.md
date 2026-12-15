@@ -230,3 +230,34 @@ The integration suite also verifies:
 The latest GitHub Actions run on `main` completed successfully with **36 automated tests passing**, Python compilation passing, and all Jinja templates parsing. The run is recorded at [GitHub Actions](https://github.com/SyedKamalIrfanSG/IT_DEPT_PORTAL/actions/runs/49614281806). These tests use an isolated test database and do not contain or modify live student records.
 
 **Completion boundary:** Phases 4 and 5 are complete for repository-level implementation and automated regression verification. They do not constitute college production acceptance. Actual PostgreSQL deployment, HTTPS/reverse-proxy configuration, persistent upload storage, real-account walkthroughs and a tested backup restoration must still be completed in the college hosting environment.
+
+
+## Phase 6 — final integration and deployment readiness
+
+Phase 6 adds a repeatable production preflight check. After configuring production environment variables, deploying the code, and initializing the database, run the following from the project root:
+
+```bash
+flask --app app init-db
+flask --app app bootstrap-admin
+python deployment_check.py
+```
+
+The checker verifies production mode, secret-key length, PostgreSQL selection, secure session cookies, upload-directory write access, database connectivity, required application tables, and the presence of an active HOD account. It prints pass/fail results without displaying secrets or database credentials and exits with a non-zero status if any check fails. Run it again after deployment configuration or database changes.
+
+The public `/health` endpoint performs a lightweight database connectivity check and returns HTTP 200 when the database is reachable or HTTP 503 when it is unavailable. It intentionally does not expose environment variables, connection strings, table names or user data.
+
+### Final release procedure
+
+1. Back up the existing SQLite database and the complete upload directory before updating a current installation.
+2. Install the pinned dependencies and deploy the current `main` branch.
+3. Configure `APP_ENV=production`, a unique `SECRET_KEY` (32+ characters), PostgreSQL `DATABASE_URL`, and a persistent `UPLOAD_FOLDER`.
+4. Configure HTTPS at the hosting platform. Set `TRUST_PROXY=1` only for a trusted proxy configured to forward the expected headers.
+5. Run `flask --app app init-db`; create the first HOD only on a genuinely new installation with `flask --app app bootstrap-admin`.
+6. Run `python deployment_check.py` and require every check to pass.
+7. Walk through HOD, professor and student workflows using non-production test accounts; verify class boundaries, tests/timers, result release, resources, assignments, announcements, calendar and analytics.
+8. Verify that uploaded files survive a redeploy, configure database and upload backups, and perform a restoration drill before inviting students.
+9. Remove test accounts and rotate any temporary credentials before launch.
+
+### Phase 6 completion boundary
+
+Repository-side release preparation, deployment preflight tooling, health endpoint regression coverage, Python compilation, application tests and template parsing are automated in CI. A live production deployment is deliberately not claimed: it requires the college's PostgreSQL service, HTTPS domain/reverse proxy, persistent storage, real role accounts, and an observed backup restoration. Those external services and acceptance actions cannot be completed from this repository alone.
