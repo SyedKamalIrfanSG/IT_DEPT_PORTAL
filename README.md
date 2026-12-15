@@ -157,6 +157,13 @@ IT_Department_Academic_Portal/
 - Configure database and upload backups and periodically test restoration.
 - Agree with college IT on privacy, retention, access, incident response, and who may view student records.
 
+## Phase 2 improvements
+
+- Analytics supports a direct test filter in addition to course, year, section, subject and submission-date filters. A selected test is checked against the current role's allowed test set before any results are queried.
+- Professor analytics includes per-class monthly average trends and a class-average distribution chart; HOD analytics includes a class-average distribution chart. These charts use submitted, valid scored attempts and respect the active filters.
+- The question-wise accuracy chart remains intentionally excluded.
+- Regression tests cover test-scoped analytics, cross-professor test isolation, assignment submission/grading, and cross-class grading denial.
+
 ## Known scope and production considerations
 
 - The app supports BCA and MSc CS with configured year/section lists in `app.py`. Confirm the department's official course/year structure before importing the full student roster.
