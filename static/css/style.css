@@ -206,3 +206,32 @@ body.dark-mode .btn-outline-secondary{color:#c5d1e4;border-color:#71819b}
 body.dark-mode .btn-light{background:#293951;border-color:#293951;color:#f2f5fa}
 body.dark-mode .text-dark{color:var(--ink)!important}
 @media(prefers-reduced-motion:reduce){.theme-switch,.theme-switch span{transition:none}}
+
+
+/* Academic calendar refresh */
+.calendar-shell{overflow:hidden}
+.calendar-view-switch{border-radius:11px;overflow:hidden}
+.calendar-view-switch .btn{font-weight:600;padding:.55rem 1rem}
+.academic-calendar-table{table-layout:fixed;border-color:var(--line)}
+.academic-calendar-table thead th{background:#f2f5fb;color:#5d6d85;text-align:center;padding:13px 6px;font-size:.76rem;letter-spacing:.7px}
+.academic-calendar-table td.academic-calendar-day{height:clamp(105px,12vw,150px);padding:9px;vertical-align:top;background:#fff;transition:background .15s}
+.academic-calendar-day-muted{background:#f7f8fb!important;color:#aab3c2}
+.academic-calendar-day time{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:700}
+.academic-calendar-day time.text-primary{background:#e9efff;color:#315efb!important}
+.academic-calendar-event{display:block;line-height:1.35;padding:6px 7px;border-radius:7px;font-size:.68rem;font-weight:600;overflow:hidden}
+.academic-calendar-event:hover{filter:brightness(.92);transform:translateY(-1px)}
+body.dark-mode .academic-calendar-table thead th{background:#202d42;color:#c4d0e2}
+body.dark-mode .academic-calendar-table td.academic-calendar-day{background:#1b2638}
+body.dark-mode .academic-calendar-day-muted{background:#151f30!important;color:#71819a}
+body.dark-mode .academic-calendar-day time.text-primary{background:#293b5d;color:#b6c8ff!important}
+body.dark-mode .calendar-shell{background:#1b2638}
+@media(max-width:767px){.academic-calendar-table{min-width:680px}.academic-calendar-table td.academic-calendar-day{height:112px;padding:6px}.academic-calendar-table thead th{padding:10px 4px}.academic-calendar-event{font-size:.64rem;padding:5px}}
+@media(hover:hover){.academic-calendar-day:hover{background:#f8faff!important}}
+body.dark-mode .academic-calendar-day:hover{background:#202f46!important}
+
+/* Analytics presentation */
+.analytics-chart-card{min-width:0}
+.analytics-secondary-chart{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+.analytics-secondary-chart canvas{max-height:260px}
+#student-subject-chart,#student-improvement-chart,#professor-class-chart,#professor-class-line,#admin-course-chart,#admin-year-chart{max-height:310px}
+body.dark-mode .analytics-secondary-chart{border-color:var(--line)}
