@@ -25,6 +25,7 @@ class PortalApplicationSmokeTests(unittest.TestCase):
             "submit_assignment",
             "view_submissions",
             "grade_submission",
+            "health",
         }
         self.assertTrue(expected.issubset(endpoints), expected - endpoints)
 
@@ -83,6 +84,29 @@ class PortalApplicationSmokeTests(unittest.TestCase):
         self.assertIn("professor-class-distribution", template)
         self.assertIn("admin-class-distribution", template)
         self.assertIn("monthly_class_trend", Path("app.py").read_text(encoding="utf-8"))
+
+
+    def test_health_endpoint_checks_database_without_exposing_configuration(self):
+        response = app.test_client().get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {
+            "status": "ok", "database": "connected"
+        })
+
+    def test_production_readiness_checker_covers_critical_host_configuration(self):
+        from pathlib import Path
+
+        checker = Path("deployment_check.py").read_text(encoding="utf-8")
+        for required in (
+            'APP_ENV == "production"',
+            'db.engine.dialect.name == "postgresql"',
+            'SESSION_COOKIE_SECURE',
+            "REQUIRED_TABLES",
+            "Persistent upload directory",
+            'role="superadmin"',
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, checker)
 
     def test_production_cookie_defaults_are_secure(self):
         # Production mode is selected from the environment before app creation.
