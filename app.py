@@ -4203,7 +4203,6 @@ def examination_analytics():
     class_performance = []
     course_performance = []
     year_performance = []
-    question_performance = []
     unattempted_students = []
     chart_data = {
         "student_subject": {"labels": [], "values": []},
@@ -4311,92 +4310,6 @@ def examination_analytics():
         chart_data["professor_class_trend"] = monthly_trend(attempts)
         chart_data["professor_score_distribution"] = score_distribution(attempts)
 
-        question_rows = db.session.query(
-            Question.id,
-            Question.prompt,
-            Test.title,
-            db.func.count(StudentAnswer.id),
-            db.func.coalesce(
-                db.func.sum(cast(StudentAnswer.is_correct, Integer)),
-                0
-            )
-        ).join(
-            Test,
-            Question.test_id == Test.id
-        ).join(
-            Attempt,
-            Attempt.test_id == Test.id
-        ).join(
-            StudentAnswer,
-            db.and_(
-                StudentAnswer.question_id == Question.id,
-                StudentAnswer.attempt_id == Attempt.id
-            )
-        ).filter(
-            Attempt.status == "submitted",
-            Test.id.in_(authorized_test_ids)
-        )
-        if filters["course"]:
-            question_rows = question_rows.filter(
-                Test.course == filters["course"]
-            )
-        if filters["year"]:
-            question_rows = question_rows.filter(
-                Test.year == filters["year"]
-            )
-        if filters["section"]:
-            question_rows = question_rows.filter(
-                Test.section == filters["section"]
-            )
-        if filters["subject"]:
-            question_rows = question_rows.filter(
-                Test.subject == filters["subject"]
-            )
-        if start_datetime:
-            question_rows = question_rows.filter(
-                Attempt.submitted_at >= start_datetime
-            )
-        if end_datetime:
-            question_rows = question_rows.filter(
-                Attempt.submitted_at < end_datetime
-            )
-
-        question_rows = question_rows.group_by(
-            Question.id,
-            Question.prompt,
-            Test.title
-        ).order_by(
-            Test.title,
-            Question.id
-        ).all()
-
-        for question_id, prompt, test_title, response_count, correct_count in question_rows:
-            response_count = int(response_count or 0)
-            correct_count = int(correct_count or 0)
-            accuracy = (
-                correct_count * 100 / response_count
-                if response_count else 0
-            )
-            question_performance.append({
-                "id": question_id,
-                "prompt": prompt,
-                "test_title": test_title,
-                "response_count": response_count,
-                "correct_count": correct_count,
-                "accuracy": accuracy
-            })
-
-        chart_data["professor_question"] = {
-            "labels": [
-                f"{item['test_title']}: {item['prompt'][:45]}"
-                for item in question_performance[:12]
-            ],
-            "values": [
-                round(item["accuracy"], 1)
-                for item in question_performance[:12]
-            ]
-        }
-
         published_tests = [
             test for test in matching_tests if test.published
         ]
@@ -4491,7 +4404,6 @@ def examination_analytics():
         class_performance=class_performance,
         course_performance=course_performance,
         year_performance=year_performance,
-        question_performance=question_performance,
         unattempted_students=unattempted_students,
         chart_data=chart_data,
         filters=filters,
