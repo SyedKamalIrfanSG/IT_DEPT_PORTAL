@@ -15,13 +15,18 @@
 
 <section class="panel mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div class="btn-group" role="group" aria-label="Calendar views">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="btn-group calendar-view-switch" role="group" aria-label="Calendar views">
             <a class="btn {{ 'btn-primary' if view == 'month' else 'btn-outline-primary' }}"
                href="{{ month_url }}">Month</a>
             <a class="btn {{ 'btn-primary' if view == 'week' else 'btn-outline-primary' }}"
                href="{{ week_url }}">Week</a>
             <a class="btn {{ 'btn-primary' if view == 'upcoming' else 'btn-outline-primary' }}"
                href="{{ upcoming_url }}">Upcoming</a>
+        </div>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('academic_calendar', view='month', year=today.year, month=today.month) }}">
+            <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Today
+        </a>
         </div>
         {% if view != 'upcoming' %}
         <div class="d-flex align-items-center gap-2">
@@ -81,7 +86,12 @@
     {% endfor %}
 </section>
 {% else %}
-<div class="table-responsive panel p-2 p-md-3">
+<div class="calendar-shell panel p-2 p-md-3">
+    <div class="calendar-caption d-flex flex-wrap justify-content-between align-items-center gap-2 px-2 pb-3">
+        <span class="small text-secondary"><i class="bi bi-clock me-1" aria-hidden="true"></i>All event times are shown in IST</span>
+        <span class="small text-secondary">{{ calendar_weeks|length }} week{{ 's' if calendar_weeks|length != 1 else '' }} in view</span>
+    </div>
+    <div class="table-responsive">
     <table class="table table-bordered align-middle academic-calendar-table mb-0">
         <thead>
             <tr>
@@ -119,6 +129,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </div>
 {% endif %}
 
