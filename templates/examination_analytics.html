@@ -428,6 +428,30 @@
             { id: 'admin-score-pie', key: 'admin_score_distribution', label: 'Submitted attempts', type: 'doughnut' }
         ];
         const palette = ['#315efb', '#17a2b8', '#6f42c1', '#20a16b', '#f0a22e', '#d95775', '#54708f'];
+        const charts = [];
+        function applyChartTheme(theme) {
+            const dark = theme === 'dark';
+            const textColor = dark ? '#d2dbea' : '#68758a';
+            const gridColor = dark ? '#34435a' : '#e1e8f2';
+            if (typeof Chart === 'undefined') return;
+            Chart.defaults.color = textColor;
+            Chart.defaults.borderColor = gridColor;
+            charts.forEach(function (chart) {
+                if (chart.options.scales) {
+                    Object.values(chart.options.scales).forEach(function (scale) {
+                        scale.ticks = Object.assign({}, scale.ticks, { color: textColor });
+                        scale.grid = Object.assign({}, scale.grid, { color: gridColor });
+                        if (scale.title) scale.title.color = textColor;
+                    });
+                }
+                if (chart.options.plugins && chart.options.plugins.legend) {
+                    chart.options.plugins.legend.labels = Object.assign(
+                        {}, chart.options.plugins.legend.labels, { color: textColor }
+                    );
+                }
+                chart.update('none');
+            });
+        }
         chartSpecs.forEach(function (spec) {
             const canvas = document.getElementById(spec.id);
             const data = chartData[spec.key];
@@ -442,7 +466,7 @@
             }
             const isCircular = spec.type === 'doughnut';
             const isLine = spec.type === 'line';
-            new Chart(canvas, {
+            const chart = new Chart(canvas, {
                 type: spec.type,
                 data: { labels: data.labels, datasets: [{
                     label: spec.label, data: data.values,
@@ -460,6 +484,11 @@
                     plugins: { legend: { display: isCircular, position: 'bottom' }, tooltip: { enabled: true } }
                 }
             });
+            charts.push(chart);
+        });
+        applyChartTheme(document.body.classList.contains('dark-mode') ? 'dark' : 'light');
+        window.addEventListener('portal-theme-change', function (event) {
+            applyChartTheme(event.detail && event.detail.theme === 'dark' ? 'dark' : 'light');
         });
     })();
 </script>
