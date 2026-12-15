@@ -280,8 +280,8 @@
         <div class="panel h-100">
             <div class="panel-head"><h3 class="h5 mb-0">Class-wise performance</h3></div>
             <div class="analytics-chart-frame"><canvas id="professor-class-chart" aria-label="Average percentage by assigned class"></canvas></div>
-            <div class="analytics-secondary-chart"><h4 class="h6">Class average trend</h4><div class="analytics-chart-frame"><canvas id="professor-class-line" aria-label="Line chart of average percentage by assigned class"></canvas></div></div>
-            <div class="analytics-secondary-chart"><h4 class="h6">Class performance distribution</h4><div class="analytics-chart-frame"><canvas id="professor-class-pie" aria-label="Class performance distribution pie chart"></canvas></div></div>
+            <div class="analytics-secondary-chart"><h4 class="h6">Monthly average trend</h4><div class="analytics-chart-frame"><canvas id="professor-class-line" aria-label="Monthly average percentage trend"></canvas></div></div>
+            <div class="analytics-secondary-chart"><h4 class="h6">Score distribution</h4><div class="analytics-chart-frame"><canvas id="professor-class-pie" aria-label="Submitted attempts grouped by score range"></canvas></div></div>
             <div class="table-responsive">
                 <table class="table align-middle mb-0">
                     <thead><tr><th>Assigned class</th><th>Attempts</th><th>Students</th><th>Average</th></tr></thead>
@@ -374,6 +374,35 @@
         </div>
     </div>
 </section>
+
+<section class="row g-4 mb-4">
+    <div class="col-lg-6"><div class="panel h-100">
+        <div class="panel-head"><h3 class="h5 mb-0">Class-wise average percentage</h3></div>
+        <div class="analytics-chart-frame"><canvas id="admin-class-chart" aria-label="Average percentage by course year and section"></canvas></div>
+        <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead><tr><th>Class</th><th>Attempts</th><th>Students</th><th>Average</th></tr></thead><tbody>
+            {% for item in class_performance %}<tr><td>{{ item.label }}</td><td>{{ item.attempt_count }}</td><td>{{ item.student_count }}</td><td>{{ '%.1f'|format(item.average_percentage) }}%</td></tr>
+            {% else %}<tr><td colspan="4" class="text-center text-secondary py-3">No class performance data.</td></tr>{% endfor %}
+            </tbody></table></div>
+    </div></div>
+    <div class="col-lg-6"><div class="panel h-100">
+        <div class="panel-head"><h3 class="h5 mb-0">Subject-wise average percentage</h3></div>
+        <div class="analytics-chart-frame"><canvas id="admin-subject-chart" aria-label="Average percentage by subject"></canvas></div>
+        <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead><tr><th>Subject</th><th>Attempts</th><th>Students</th><th>Average</th></tr></thead><tbody>
+            {% for item in subject_performance %}<tr><td>{{ item.label }}</td><td>{{ item.attempt_count }}</td><td>{{ item.student_count }}</td><td>{{ '%.1f'|format(item.average_percentage) }}%</td></tr>
+            {% else %}<tr><td colspan="4" class="text-center text-secondary py-3">No subject performance data.</td></tr>{% endfor %}
+            </tbody></table></div>
+    </div></div>
+    <div class="col-lg-6"><div class="panel h-100">
+        <div class="panel-head"><h3 class="h5 mb-0">Monthly department performance trend</h3></div>
+        <div class="analytics-chart-frame"><canvas id="admin-trend-chart" aria-label="Monthly average percentage trend"></canvas></div>
+    </div></div>
+    <div class="col-lg-6"><div class="panel h-100">
+        <div class="panel-head"><h3 class="h5 mb-0">Department score distribution</h3></div>
+        <div class="analytics-chart-frame"><canvas id="admin-score-pie" aria-label="Submitted attempts grouped by score range"></canvas></div>
+    </div></div>
+</section>
 {% endif %}
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
@@ -385,18 +414,28 @@
             { id: 'student-improvement-chart', key: 'student_improvement', label: 'Percentage', type: 'line' },
             { id: 'student-subject-pie', key: 'student_subject', label: 'Average percentage', type: 'doughnut' },
             { id: 'professor-class-chart', key: 'professor_class', label: 'Average percentage', type: 'bar' },
-            { id: 'professor-class-line', key: 'professor_class', label: 'Average percentage', type: 'line' },
-            { id: 'professor-class-pie', key: 'professor_class', label: 'Average percentage', type: 'doughnut' },
+            { id: 'professor-class-line', key: 'professor_class_trend', label: 'Monthly average percentage', type: 'line' },
+            { id: 'professor-class-pie', key: 'professor_score_distribution', label: 'Submitted attempts', type: 'doughnut' },
             { id: 'admin-course-chart', key: 'admin_course', label: 'Average percentage', type: 'bar' },
             { id: 'admin-year-chart', key: 'admin_year', label: 'Average percentage', type: 'bar' },
-            { id: 'admin-course-pie', key: 'admin_course', label: 'Average percentage', type: 'doughnut' },
-            { id: 'admin-year-line', key: 'admin_year', label: 'Average percentage', type: 'line' }
+            { id: 'admin-class-chart', key: 'admin_class', label: 'Average percentage', type: 'bar' },
+            { id: 'admin-subject-chart', key: 'admin_subject', label: 'Average percentage', type: 'bar' },
+            { id: 'admin-trend-chart', key: 'admin_trend', label: 'Monthly average percentage', type: 'line' },
+            { id: 'admin-score-pie', key: 'admin_score_distribution', label: 'Submitted attempts', type: 'doughnut' }
         ];
         const palette = ['#315efb', '#17a2b8', '#6f42c1', '#20a16b', '#f0a22e', '#d95775', '#54708f'];
         chartSpecs.forEach(function (spec) {
             const canvas = document.getElementById(spec.id);
             const data = chartData[spec.key];
-            if (!canvas || !data || !data.labels || !data.labels.length || typeof Chart === 'undefined') return;
+            if (!canvas) return;
+            if (typeof Chart === 'undefined') {
+                canvas.parentElement.insertAdjacentHTML('beforeend', '<p class="small text-danger">Charts could not load. Check your internet connection and refresh.</p>');
+                return;
+            }
+            if (!data || !data.labels || !data.labels.length) {
+                canvas.parentElement.insertAdjacentHTML('beforeend', '<p class="small text-secondary">Not enough submitted results for this chart yet.</p>');
+                return;
+            }
             const isCircular = spec.type === 'doughnut';
             new Chart(canvas, {
                 type: spec.type,
