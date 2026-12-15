@@ -1,4 +1,5 @@
 """Fast, database-independent smoke tests for the Flask portal."""
+import re
 import unittest
 
 from app import app
@@ -37,6 +38,26 @@ class PortalApplicationSmokeTests(unittest.TestCase):
             for template in Path("templates").glob("*.html"):
                 with self.subTest(template=template.name):
                     app.jinja_env.get_template(template.name)
+
+    def test_profile_theme_and_calendar_controls_are_present(self):
+        from pathlib import Path
+
+        base = Path("templates/base.html").read_text(encoding="utf-8")
+        calendar = Path("templates/academic_calendar.html").read_text(encoding="utf-8")
+        self.assertIn('id="themeToggle"', base)
+        self.assertIn('localStorage.setItem("it-portal-theme"', base)
+        self.assertIn("calendar-summary-card", calendar)
+        self.assertIn("create_academic_event", calendar)
+
+    def test_every_analytics_chart_has_a_registered_dataset(self):
+        from pathlib import Path
+
+        template = Path("templates/examination_analytics.html").read_text(encoding="utf-8")
+        canvas_ids = set(re.findall(r'<canvas[^>]*id="([^"]+)"', template))
+        chart_ids = set(re.findall(r"id:\\s*'([^']+)',\\s*key:", template))
+        self.assertEqual(canvas_ids, chart_ids)
+        self.assertNotIn("question-results-scroll", template)
+        self.assertNotIn("Question-wise accuracy", template)
 
     def test_production_cookie_defaults_are_secure(self):
         # Production mode is selected from the environment before app creation.
