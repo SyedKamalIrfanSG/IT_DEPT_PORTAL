@@ -1,0 +1,85 @@
+"""Integration checks for role and class authorization boundaries."""
+import unittest
+
+from werkzeug.security import generate_password_hash
+
+from app import app, db, User, ProfessorClass
+
+
+class RoleAccessTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        app.config.update(
+            TESTING=True,
+            WTF_CSRF_ENABLED=False,
+            SQLALCHEMY_DATABASE_URI="sqlite://",
+        )
+        with app.app_context():
+            db.create_all()
+            admin = User(
+                dno="CI-ADMIN", name="CI Administrator",
+                password_hash=generate_password_hash("AdminPass123"),
+                role="superadmin",
+            )
+            professor = User(
+                dno="CI-PROF", name="CI Professor",
+                password_hash=generate_password_hash("ProfessorPass123"),
+                role="professor",
+            )
+            student = User(
+                dno="CI-STUDENT", name="CI Student",
+                password_hash=generate_password_hash("StudentPass123"),
+                role="student", course="BCA", year="First Year", section="A",
+            )
+            db.session.add_all([admin, professor, student])
+            db.session.flush()
+            db.session.add(ProfessorClass(
+                professor_id=professor.id,
+                course="BCA", year="First Year", section="A",
+            ))
+            db.session.commit()
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.remove()
+            db.drop_all()
+            db.engine.dispose()
+
+    def setUp(self):
+        self.client = app.test_client()
+
+    def login(self, dno, password):
+        return self.client.post(
+            "/login",
+            data={"dno": dno, "password": password},
+            follow_redirects=True,
+        )
+
+    def test_student_cannot_open_password_change(self):
+        self.login("CI-STUDENT", "StudentPass123")
+        response = self.client.get("/profile/password")
+        self.assertEqual(response.status_code, 403)
+
+    def test_professor_cannot_manage_professor_accounts(self):
+        self.login("CI-PROF", "ProfessorPass123")
+        response = self.client.get("/admin/users?role=professor")
+        self.assertEqual(response.status_code, 403)
+
+    def test_professor_cannot_view_students_outside_assigned_class(self):
+        self.login("CI-PROF", "ProfessorPass123")
+        response = self.client.get(
+            "/admin/users?role=student&course=BCA&year=First%20Year&section=B"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_professor_can_view_students_in_assigned_class(self):
+        self.login("CI-PROF", "ProfessorPass123")
+        response = self.client.get(
+            "/admin/users?role=student&course=BCA&year=First%20Year&section=A"
+        )
+        self.assertEqual(response.status_code, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()
