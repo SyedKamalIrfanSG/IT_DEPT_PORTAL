@@ -48,6 +48,8 @@ class PortalApplicationSmokeTests(unittest.TestCase):
         self.assertIn('localStorage.setItem("it-portal-theme"', base)
         self.assertIn("calendar-summary-card", calendar)
         self.assertIn("create_academic_event", calendar)
+        self.assertIn("day.events[:3]", calendar)
+        self.assertIn("calendar-more-events", calendar)
 
     def test_every_analytics_chart_has_a_registered_dataset(self):
         from pathlib import Path
