@@ -73,6 +73,19 @@ class RoleAccessTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_student_can_view_calendar_but_cannot_create_events(self):
+        self.login("CI-STUDENT", "StudentPass123")
+        calendar_response = self.client.get("/calendar")
+        create_response = self.client.get("/calendar/events/create")
+        self.assertEqual(calendar_response.status_code, 200)
+        self.assertEqual(create_response.status_code, 403)
+
+    def test_professor_event_form_prefills_selected_calendar_date(self):
+        self.login("CI-PROF", "ProfessorPass123")
+        response = self.client.get("/calendar/events/create?date=2026-12-20")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'value="2026-12-20"', response.data)
+
     def test_professor_can_view_students_in_assigned_class(self):
         self.login("CI-PROF", "ProfessorPass123")
         response = self.client.get(
