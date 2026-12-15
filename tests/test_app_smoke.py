@@ -19,6 +19,11 @@ class PortalApplicationSmokeTests(unittest.TestCase):
             "manage_users",
             "bulk_add_students",
             "change_password",
+            "assignments",
+            "create_assignment",
+            "submit_assignment",
+            "view_submissions",
+            "grade_submission",
         }
         self.assertTrue(expected.issubset(endpoints), expected - endpoints)
 
