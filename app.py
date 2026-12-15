@@ -4209,6 +4209,7 @@ def examination_analytics():
         "student_subject": {"labels": [], "values": []},
         "student_improvement": {"labels": [], "values": []},
         "professor_class": {"labels": [], "values": []},
+        "professor_subject": {"labels": [], "values": []},
         "professor_class_trend": {"labels": [], "values": []},
         "professor_score_distribution": {"labels": [], "values": []},
         "admin_course": {"labels": [], "values": []},
@@ -4298,6 +4299,14 @@ def examination_analytics():
         chart_data["professor_class"] = {
             "labels": [item["label"] for item in class_performance],
             "values": [round(item["average_percentage"], 1) for item in class_performance]
+        }
+        subject_performance = grouped_performance(
+            lambda attempt: attempt.test.subject or "General",
+            lambda attempt: attempt.test.subject or "General"
+        )
+        chart_data["professor_subject"] = {
+            "labels": [item["label"] for item in subject_performance],
+            "values": [round(item["average_percentage"], 1) for item in subject_performance]
         }
         chart_data["professor_class_trend"] = monthly_trend(attempts)
         chart_data["professor_score_distribution"] = score_distribution(attempts)
