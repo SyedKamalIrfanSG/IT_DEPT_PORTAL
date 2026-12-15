@@ -13,6 +13,38 @@
     {% endif %}
 </div>
 
+{% set calendar_summary = namespace(today=0, department=0) %}
+{% for item in events %}
+    {% if item.event_date == today %}{% set calendar_summary.today = calendar_summary.today + 1 %}{% endif %}
+    {% if not item.course %}{% set calendar_summary.department = calendar_summary.department + 1 %}{% endif %}
+{% endfor %}
+<section class="row g-3 mb-4" aria-label="Calendar overview">
+    <div class="col-6 col-lg-4">
+        <div class="panel calendar-summary-card h-100">
+            <div class="calendar-summary-icon"><i class="bi bi-calendar2-week" aria-hidden="true"></i></div>
+            <div class="eyebrow">EVENTS IN VIEW</div>
+            <div class="h3 mb-0">{{ events|length }}</div>
+            <div class="small text-secondary">Academic schedule items</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4">
+        <div class="panel calendar-summary-card h-100">
+            <div class="calendar-summary-icon"><i class="bi bi-sun" aria-hidden="true"></i></div>
+            <div class="eyebrow">TODAY</div>
+            <div class="h3 mb-0">{{ calendar_summary.today }}</div>
+            <div class="small text-secondary">Events scheduled today</div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="panel calendar-summary-card h-100">
+            <div class="calendar-summary-icon"><i class="bi bi-building" aria-hidden="true"></i></div>
+            <div class="eyebrow">DEPARTMENT-WIDE</div>
+            <div class="h3 mb-0">{{ calendar_summary.department }}</div>
+            <div class="small text-secondary">Events for the whole department</div>
+        </div>
+    </div>
+</section>
+
 <section class="panel mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -110,7 +142,15 @@
                               datetime="{{ day.date.isoformat() }}">
                             {{ day.date.day }}
                         </time>
-                        {% if day.date == today %}<span class="badge text-bg-primary">Today</span>{% endif %}
+                        <div class="d-flex align-items-center gap-1">
+                            {% if day.date == today %}<span class="badge text-bg-primary">Today</span>{% endif %}
+                            {% if can_create_event %}
+                            <a class="calendar-day-add" href="{{ url_for('create_academic_event', date=day.date.isoformat()) }}"
+                               aria-label="Create event on {{ day.date.strftime('%d %B %Y') }}" title="Add event">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            </a>
+                            {% endif %}
+                        </div>
                     </div>
                     <div class="d-grid gap-1">
                         {% for event in day.events %}
