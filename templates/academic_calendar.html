@@ -153,7 +153,7 @@
                         </div>
                     </div>
                     <div class="d-grid gap-1">
-                        {% for event in day.events %}
+                        {% for event in day.events[:3] %}
                         {% set badge_color = category_colors.get(event.category, 'secondary') %}
                         <a class="badge text-bg-{{ badge_color }} text-decoration-none text-start text-wrap academic-calendar-event"
                            href="{{ url_for('academic_event_detail', event_id=event.id) }}"
@@ -162,6 +162,9 @@
                             · {{ event.title|truncate(28) }}
                         </a>
                         {% endfor %}
+                        {% if day.events|length > 3 %}
+                        <span class="calendar-more-events">+{{ day.events|length - 3 }} more event{{ 's' if day.events|length - 3 != 1 else '' }}</span>
+                        {% endif %}
                     </div>
                 </td>
                 {% endfor %}
