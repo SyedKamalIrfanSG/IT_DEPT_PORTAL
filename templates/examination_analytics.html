@@ -276,7 +276,7 @@
 
 {% elif current_user.role == 'professor' %}
 <section class="row g-4 mb-4">
-    <div class="col-lg-6">
+    <div class="col-12">
         <div class="panel h-100">
             <div class="panel-head"><h3 class="h5 mb-0">Class-wise performance</h3></div>
             <div class="analytics-chart-frame"><canvas id="professor-class-chart" aria-label="Average percentage by assigned class"></canvas></div>
@@ -301,29 +301,7 @@
             </div>
         </div>
     </div>
-    <div class="col-lg-6">
-        <div class="panel h-100">
-            <div class="panel-head"><h3 class="h5 mb-0">Question-wise accuracy</h3></div>
-            <div class="analytics-chart-frame"><canvas id="professor-question-chart" aria-label="Correct response percentage by question"></canvas></div>
-            <div class="table-responsive question-results-scroll">
-                <table class="table align-middle mb-0">
-                    <thead><tr><th>Test / Question</th><th>Responses</th><th>Correct</th><th>Accuracy</th></tr></thead>
-                    <tbody>
-                        {% for item in question_performance %}
-                        <tr>
-                            <td><strong>{{ item.test_title }}</strong><div class="small text-secondary">{{ item.prompt }}</div></td>
-                            <td>{{ item.response_count }}</td>
-                            <td>{{ item.correct_count }}</td>
-                            <td>{{ '%.1f'|format(item.accuracy) }}%</td>
-                        </tr>
-                        {% else %}
-                        <tr><td colspan="4" class="text-center text-secondary py-3">No submitted answer data for these filters.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+
 </section>
 
 <section class="panel mb-4">
@@ -407,7 +385,6 @@
             { id: 'student-improvement-chart', key: 'student_improvement', label: 'Percentage', type: 'line' },
             { id: 'student-subject-pie', key: 'student_subject', label: 'Average percentage', type: 'doughnut' },
             { id: 'professor-class-chart', key: 'professor_class', label: 'Average percentage', type: 'bar' },
-            { id: 'professor-question-chart', key: 'professor_question', label: 'Correct responses', type: 'bar' },
             { id: 'professor-class-line', key: 'professor_class', label: 'Average percentage', type: 'line' },
             { id: 'professor-class-pie', key: 'professor_class', label: 'Average percentage', type: 'doughnut' },
             { id: 'admin-course-chart', key: 'admin_course', label: 'Average percentage', type: 'bar' },
