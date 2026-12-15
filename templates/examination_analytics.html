@@ -419,7 +419,9 @@
             { id: 'professor-class-line', key: 'professor_class_trend', label: 'Monthly average percentage', type: 'line' },
             { id: 'professor-class-pie', key: 'professor_score_distribution', label: 'Submitted attempts', type: 'doughnut' },
             { id: 'admin-course-chart', key: 'admin_course', label: 'Average percentage', type: 'bar' },
+            { id: 'admin-course-pie', key: 'admin_course', label: 'Average percentage', type: 'doughnut' },
             { id: 'admin-year-chart', key: 'admin_year', label: 'Average percentage', type: 'bar' },
+            { id: 'admin-year-line', key: 'admin_year', label: 'Average percentage', type: 'line' },
             { id: 'admin-class-chart', key: 'admin_class', label: 'Average percentage', type: 'bar' },
             { id: 'admin-subject-chart', key: 'admin_subject', label: 'Average percentage', type: 'bar' },
             { id: 'admin-trend-chart', key: 'admin_trend', label: 'Monthly average percentage', type: 'line' },
@@ -439,6 +441,7 @@
                 return;
             }
             const isCircular = spec.type === 'doughnut';
+            const isLine = spec.type === 'line';
             new Chart(canvas, {
                 type: spec.type,
                 data: { labels: data.labels, datasets: [{
@@ -446,12 +449,15 @@
                     backgroundColor: isCircular ? palette : 'rgba(49, 94, 251, 0.72)',
                     borderColor: isCircular ? '#ffffff' : '#315efb',
                     borderWidth: isCircular ? 2 : 2,
-                    tension: 0.28, fill: spec.type === 'line'
+                    tension: 0.28, fill: isLine, pointRadius: isLine ? 4 : 0, pointHoverRadius: 6
                 }] },
                 options: {
                     responsive: true, maintainAspectRatio: false,
-                    scales: isCircular ? {} : { y: { beginAtZero: true, suggestedMax: 100, title: { display: true, text: 'Percent' } } },
-                    plugins: { legend: { display: isCircular, position: 'bottom' } }
+                    scales: isCircular ? {} : {
+                        y: { beginAtZero: true, suggestedMax: 100, max: 100, title: { display: true, text: 'Percent' }, ticks: { precision: 0 } },
+                        x: { ticks: { autoSkip: true, maxRotation: 35, minRotation: 0 } }
+                    },
+                    plugins: { legend: { display: isCircular, position: 'bottom' }, tooltip: { enabled: true } }
                 }
             });
         });
@@ -462,8 +468,6 @@
     .analytics-chart-frame canvas { display:block; width:100% !important; height:100% !important; }
     .analytics-secondary-chart { margin:1rem 0 1.25rem; padding-top:1rem; border-top:1px solid #e1e8f2; }
     .analytics-secondary-chart .analytics-chart-frame { max-width:420px; height:260px; margin-inline:auto; }
-    .question-results-scroll { max-height:460px; overflow:auto; border-top:1px solid var(--bs-border-color, #dee2e6); }
-    .question-results-scroll thead th { position:sticky; top:0; z-index:2; background:var(--bs-body-bg, #fff); }
     @media (max-width:576px) { .analytics-chart-frame { height:250px; } }
 </style>
 
