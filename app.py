@@ -4209,10 +4209,50 @@ def examination_analytics():
         "student_subject": {"labels": [], "values": []},
         "student_improvement": {"labels": [], "values": []},
         "professor_class": {"labels": [], "values": []},
-        "professor_question": {"labels": [], "values": []},
+        "professor_class_trend": {"labels": [], "values": []},
+        "professor_score_distribution": {"labels": [], "values": []},
         "admin_course": {"labels": [], "values": []},
-        "admin_year": {"labels": [], "values": []}
+        "admin_year": {"labels": [], "values": []},
+        "admin_class": {"labels": [], "values": []},
+        "admin_subject": {"labels": [], "values": []},
+        "admin_trend": {"labels": [], "values": []},
+        "admin_score_distribution": {"labels": [], "values": []}
     }
+
+    def score_distribution(source_attempts):
+        bands = [
+            ("0–39%", 0, 40),
+            ("40–59%", 40, 60),
+            ("60–79%", 60, 80),
+            ("80–100%", 80, 101)
+        ]
+        counts = [0, 0, 0, 0]
+        for item in source_attempts:
+            value = percentages.get(item.id)
+            if value is None:
+                continue
+            for index, (_, lower, upper) in enumerate(bands):
+                if lower <= value < upper:
+                    counts[index] += 1
+                    break
+        return {"labels": [item[0] for item in bands], "values": counts}
+
+    def monthly_trend(source_attempts):
+        buckets = {}
+        for item in source_attempts:
+            value = percentages.get(item.id)
+            submitted = item.submitted_at
+            if value is None or submitted is None:
+                continue
+            key = submitted.strftime("%Y-%m")
+            entry = buckets.setdefault(key, {"total": 0.0, "count": 0})
+            entry["total"] += value
+            entry["count"] += 1
+        keys = sorted(buckets)
+        return {
+            "labels": [datetime.strptime(key, "%Y-%m").strftime("%b %Y") for key in keys],
+            "values": [round(buckets[key]["total"] / buckets[key]["count"], 1) for key in keys]
+        }
 
     if current_user.role == "student":
         subject_performance = grouped_performance(
@@ -4257,11 +4297,10 @@ def examination_analytics():
         )
         chart_data["professor_class"] = {
             "labels": [item["label"] for item in class_performance],
-            "values": [
-                round(item["average_percentage"], 1)
-                for item in class_performance
-            ]
+            "values": [round(item["average_percentage"], 1) for item in class_performance]
         }
+        chart_data["professor_class_trend"] = monthly_trend(attempts)
+        chart_data["professor_score_distribution"] = score_distribution(attempts)
 
         question_rows = db.session.query(
             Question.id,
@@ -4400,11 +4439,26 @@ def examination_analytics():
         }
         chart_data["admin_year"] = {
             "labels": [item["label"] for item in year_performance],
-            "values": [
-                round(item["average_percentage"], 1)
-                for item in year_performance
-            ]
+            "values": [round(item["average_percentage"], 1) for item in year_performance]
         }
+        class_performance = grouped_performance(
+            lambda attempt: (attempt.test.course or "Unassigned", attempt.test.year or "Unassigned", attempt.test.section or "—"),
+            lambda attempt: f"{attempt.test.course or 'Unassigned'} · {attempt.test.year or 'Unassigned'} · Section {attempt.test.section or '—'}"
+        )
+        subject_performance = grouped_performance(
+            lambda attempt: attempt.test.subject or "General",
+            lambda attempt: attempt.test.subject or "General"
+        )
+        chart_data["admin_class"] = {
+            "labels": [item["label"] for item in class_performance],
+            "values": [round(item["average_percentage"], 1) for item in class_performance]
+        }
+        chart_data["admin_subject"] = {
+            "labels": [item["label"] for item in subject_performance],
+            "values": [round(item["average_percentage"], 1) for item in subject_performance]
+        }
+        chart_data["admin_trend"] = monthly_trend(attempts)
+        chart_data["admin_score_distribution"] = score_distribution(attempts)
 
     analytics = {
         "tests_in_scope": len(matching_tests),
