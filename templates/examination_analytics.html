@@ -61,6 +61,17 @@
         </div>
         {% endif %}
         <div class="col-sm-6 col-xl-3">
+            <label class="form-label" for="analytics-test">Test</label>
+            <select id="analytics-test" name="test_id" class="form-select">
+                <option value="">All tests</option>
+                {% for test in test_options %}
+                <option value="{{ test.id }}" {% if filters.test_id == test.id|string %}selected{% endif %}>
+                    {{ test.title }} · {{ test.course }} {{ test.year }} {{ test.section }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-3">
             <label class="form-label" for="analytics-subject">Subject</label>
             <select id="analytics-subject" name="subject" class="form-select">
                 <option value="">All subjects</option>
@@ -416,18 +427,22 @@
             { id: 'student-subject-pie', key: 'student_subject', label: 'Average percentage', type: 'doughnut' },
             { id: 'professor-class-chart', key: 'professor_class', label: 'Average percentage', type: 'bar' },
             { id: 'professor-subject-chart', key: 'professor_subject', label: 'Average percentage', type: 'bar' },
-            { id: 'professor-class-line', key: 'professor_class_trend', label: 'Monthly average percentage', type: 'line' },
+            { id: 'professor-class-line', key: 'professor_class_trend', label: 'Monthly class average percentage', type: 'line', multi: true },
+            { id: 'professor-class-distribution', key: 'professor_class_distribution', label: 'Average class percentage', type: 'doughnut' },
             { id: 'professor-class-pie', key: 'professor_score_distribution', label: 'Submitted attempts', type: 'doughnut' },
             { id: 'admin-course-chart', key: 'admin_course', label: 'Average percentage', type: 'bar' },
             { id: 'admin-course-pie', key: 'admin_course', label: 'Average percentage', type: 'doughnut' },
             { id: 'admin-year-chart', key: 'admin_year', label: 'Average percentage', type: 'bar' },
             { id: 'admin-year-line', key: 'admin_year', label: 'Average percentage', type: 'line' },
             { id: 'admin-class-chart', key: 'admin_class', label: 'Average percentage', type: 'bar' },
+            { id: 'admin-class-distribution', key: 'admin_class_distribution', label: 'Average class percentage', type: 'doughnut' },
             { id: 'admin-subject-chart', key: 'admin_subject', label: 'Average percentage', type: 'bar' },
             { id: 'admin-trend-chart', key: 'admin_trend', label: 'Monthly average percentage', type: 'line' },
             { id: 'admin-score-pie', key: 'admin_score_distribution', label: 'Submitted attempts', type: 'doughnut' }
         ];
         const palette = ['#315efb', '#17a2b8', '#6f42c1', '#20a16b', '#f0a22e', '#d95775', '#54708f'];
+        const charts = [];
+
         const charts = [];
         function applyChartTheme(theme) {
             const dark = theme === 'dark';
@@ -468,13 +483,32 @@
             const isLine = spec.type === 'line';
             const chart = new Chart(canvas, {
                 type: spec.type,
-                data: { labels: data.labels, datasets: [{
-                    label: spec.label, data: data.values,
-                    backgroundColor: isCircular ? palette : 'rgba(49, 94, 251, 0.72)',
-                    borderColor: isCircular ? '#ffffff' : '#315efb',
-                    borderWidth: isCircular ? 2 : 2,
-                    tension: 0.28, fill: isLine, pointRadius: isLine ? 4 : 0, pointHoverRadius: 6
-                }] },
+                data: {
+                    labels: data.labels,
+                    datasets: spec.multi && Array.isArray(data.datasets)
+                        ? data.datasets.map(function (item, index) {
+                            const color = palette[index % palette.length];
+                            return {
+                                label: item.label,
+                                data: item.values,
+                                borderColor: color,
+                                backgroundColor: color + '22',
+                                borderWidth: 2,
+                                tension: 0.28,
+                                fill: false,
+                                spanGaps: true,
+                                pointRadius: 3,
+                                pointHoverRadius: 6
+                            };
+                        })
+                        : [{
+                            label: spec.label, data: data.values,
+                            backgroundColor: isCircular ? palette : 'rgba(49, 94, 251, 0.72)',
+                            borderColor: isCircular ? '#ffffff' : '#315efb',
+                            borderWidth: 2,
+                            tension: 0.28, fill: isLine, pointRadius: isLine ? 4 : 0, pointHoverRadius: 6
+                        }]
+                },
                 options: {
                     responsive: true, maintainAspectRatio: false,
                     scales: isCircular ? {} : {
