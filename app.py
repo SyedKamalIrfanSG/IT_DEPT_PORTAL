@@ -4922,7 +4922,6 @@ def assignments():
                 course=assignment.course,
                 year=assignment.year,
                 section=assignment.section,
-                is_active_account=True
             ).count()
             submission_query = Submission.query.filter_by(
                 assignment_id=assignment.id
@@ -5164,7 +5163,6 @@ def view_submissions(assignment_id):
         course=assignment.course,
         year=assignment.year,
         section=assignment.section,
-        is_active_account=True
     ).order_by(User.name.asc()).all()
     submitted_student_ids = {submission.student_id for submission in submissions}
     pending_students = [
