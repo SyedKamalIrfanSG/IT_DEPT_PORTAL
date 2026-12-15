@@ -54,7 +54,7 @@ class PortalApplicationSmokeTests(unittest.TestCase):
 
         template = Path("templates/examination_analytics.html").read_text(encoding="utf-8")
         canvas_ids = set(re.findall(r'<canvas[^>]*id="([^"]+)"', template))
-        chart_ids = set(re.findall(r"id:\\s*'([^']+)',\\s*key:", template))
+        chart_ids = set(re.findall(r"id:\s*'([^']+)',\s*key:", template))
         self.assertEqual(canvas_ids, chart_ids)
         self.assertNotIn("question-results-scroll", template)
         self.assertNotIn("Question-wise accuracy", template)
