@@ -73,6 +73,18 @@ class RoleAccessTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_dashboard_is_available_to_all_three_roles(self):
+        for dno, password in [
+            ("CI-ADMIN", "AdminPass123"),
+            ("CI-PROF", "ProfessorPass123"),
+            ("CI-STUDENT", "StudentPass123"),
+        ]:
+            with self.subTest(role=dno):
+                self.client = app.test_client()
+                self.login(dno, password)
+                response = self.client.get("/dashboard")
+                self.assertEqual(response.status_code, 200)
+
     def test_student_can_view_calendar_but_cannot_create_events(self):
         self.login("CI-STUDENT", "StudentPass123")
         calendar_response = self.client.get("/calendar")
