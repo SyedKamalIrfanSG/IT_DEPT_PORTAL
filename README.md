@@ -204,3 +204,29 @@ Run the included document-processing unit tests with:
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+## Phase 4 academic workflow verification
+
+The academic workflows are covered by isolated Flask integration tests using a temporary SQLite database and temporary upload directory. The regression suite verifies:
+
+- Bulk roster upload, review, and confirmation; only selected, valid student rows are created.
+- Document-to-quiz generation staging and uploader ownership checks.
+- Resource upload and class-scoped visibility/download restrictions.
+- Student assignment submission followed by professor grading and feedback.
+- Class-targeted announcements and denial of department-wide publishing by professors.
+- Calendar event creation and class-scoped event visibility.
+
+## Phase 5 security and permission verification
+
+The integration suite also verifies:
+
+- Professor password recovery using the configured recovery answer.
+- Rejection of disallowed upload extensions without creating a database record.
+- Login throttling after repeated failed attempts (eight failed attempts trigger a temporary block).
+- Student denial for staff-only calendar creation, upload tools and bulk-registration routes.
+- Existing role/class authorization tests for Super Admin, professor and student access, including cross-class restrictions.
+- Existing CSRF registration, session protection, security headers, secure production cookie defaults and authenticated-page cache controls.
+
+The latest GitHub Actions run on `main` completed successfully with **36 automated tests passing**, Python compilation passing, and all Jinja templates parsing. The run is recorded at [GitHub Actions](https://github.com/SyedKamalIrfanSG/IT_DEPT_PORTAL/actions/runs/49614281806). These tests use an isolated test database and do not contain or modify live student records.
+
+**Completion boundary:** Phases 4 and 5 are complete for repository-level implementation and automated regression verification. They do not constitute college production acceptance. Actual PostgreSQL deployment, HTTPS/reverse-proxy configuration, persistent upload storage, real-account walkthroughs and a tested backup restoration must still be completed in the college hosting environment.
