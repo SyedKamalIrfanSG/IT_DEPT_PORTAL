@@ -56,6 +56,42 @@
                 </strong>
             </div>
 
+            {% if current_user.role in ('professor', 'superadmin') %}
+                {% set stats = assignment_stats.get(a.id, {}) %}
+                <div class="row g-2 mt-3 mb-3">
+                    <div class="col-6 col-md">
+                        <div class="border rounded-3 p-2 h-100">
+                            <div class="small text-secondary">Students</div>
+                            <strong class="fs-5">{{ stats.get('total', 0) }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md">
+                        <div class="border rounded-3 p-2 h-100">
+                            <div class="small text-secondary">Submitted</div>
+                            <strong class="fs-5 text-primary">{{ stats.get('submitted', 0) }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md">
+                        <div class="border rounded-3 p-2 h-100">
+                            <div class="small text-secondary">Awaiting grading</div>
+                            <strong class="fs-5 text-warning">{{ stats.get('awaiting_grading', 0) }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md">
+                        <div class="border rounded-3 p-2 h-100">
+                            <div class="small text-secondary">Graded</div>
+                            <strong class="fs-5 text-success">{{ stats.get('graded', 0) }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md">
+                        <div class="border rounded-3 p-2 h-100">
+                            <div class="small text-secondary">Not submitted</div>
+                            <strong class="fs-5 text-danger">{{ stats.get('not_submitted', 0) }}</strong>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
             {% if a.attachment %}
             <a href="{{ url_for('download_upload', filename=a.attachment) }}">
                 Download attachment
