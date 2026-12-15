@@ -1,0 +1,294 @@
+"""Phase 4 academic-workflow and Phase 5 security regression coverage."""
+import io
+import os
+import tempfile
+import unittest
+from urllib.parse import parse_qs, urlparse
+
+from werkzeug.security import generate_password_hash, check_password_hash
+
+from app import (
+    app, db, User, ProfessorClass, Resource, Assignment, Submission,
+    Announcement, AcademicEvent, LoginEvent
+)
+
+
+class PhaseFourFiveRegressionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.upload_dir = tempfile.mkdtemp(prefix="portal-phase45-")
+        app.config.update(
+            TESTING=True,
+            WTF_CSRF_ENABLED=False,
+            SQLALCHEMY_DATABASE_URI="sqlite://",
+            UPLOAD_FOLDER=cls.upload_dir,
+            MAX_CONTENT_LENGTH=1024 * 1024,
+        )
+        with app.app_context():
+            db.create_all()
+            admin = User(
+                dno="P45-ADMIN", name="Phase 4/5 Admin",
+                password_hash=generate_password_hash("AdminPassword123"),
+                role="superadmin",
+            )
+            professor_a = User(
+                dno="P45-PROFA", name="Professor A",
+                password_hash=generate_password_hash("ProfessorPassword123"),
+                role="professor",
+            )
+            professor_b = User(
+                dno="P45-PROFB", name="Professor B",
+                password_hash=generate_password_hash("ProfessorPassword123"),
+                role="professor",
+            )
+            student_a = User(
+                dno="P45-STUA", name="Student A",
+                password_hash=generate_password_hash("StudentPassword123"),
+                role="student", course="BCA", year="First Year", section="A",
+            )
+            student_b = User(
+                dno="P45-STUB", name="Student B",
+                password_hash=generate_password_hash("StudentPassword123"),
+                role="student", course="BCA", year="First Year", section="B",
+            )
+            db.session.add_all([admin, professor_a, professor_b, student_a, student_b])
+            db.session.flush()
+            db.session.add_all([
+                ProfessorClass(professor_id=professor_a.id, course="BCA",
+                               year="First Year", section="A"),
+                ProfessorClass(professor_id=professor_b.id, course="BCA",
+                               year="First Year", section="B"),
+            ])
+            db.session.commit()
+            cls.professor_a_id = professor_a.id
+            cls.student_a_id = student_a.id
+
+    @classmethod
+    def tearDownClass(cls):
+        with app.app_context():
+            db.session.remove()
+            db.drop_all()
+            db.engine.dispose()
+        for root, dirs, files in os.walk(cls.upload_dir, topdown=False):
+            for filename in files:
+                os.remove(os.path.join(root, filename))
+            for dirname in dirs:
+                os.rmdir(os.path.join(root, dirname))
+        os.rmdir(cls.upload_dir)
+
+    def setUp(self):
+        self.client = app.test_client()
+
+    def login(self, dno, password):
+        return self.client.post(
+            "/login", data={"dno": dno, "password": password},
+            follow_redirects=True,
+        )
+
+    def test_bulk_student_registration_reviews_then_creates_only_selected_record(self):
+        self.login("P45-PROFA", "ProfessorPassword123")
+        roster = (
+            "DNo,Name,Course,Year,Section,Password\n"
+            "P45-NEW01,Imported Student,BCA,First Year,A,StudentInitial123\n"
+        )
+        response = self.client.post(
+            "/admin/users/bulk",
+            data={"document": (io.BytesIO(roster.encode()), "roster.csv")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 302)
+        token = parse_qs(urlparse(response.location).query)["token"][0]
+        review = self.client.get(f"/admin/users/bulk?token={token}")
+        self.assertEqual(review.status_code, 200)
+        confirm = self.client.post(
+            "/admin/users/bulk",
+            data={
+                "action": "confirm", "token": token, "selected_row": "0",
+                "dno_0": "P45-NEW01", "name_0": "Imported Student",
+                "course_0": "BCA", "year_0": "First Year", "section_0": "A",
+                "password_0": "StudentInitial123",
+            },
+        )
+        self.assertEqual(confirm.status_code, 302)
+        with app.app_context():
+            imported = User.query.filter_by(dno="P45-NEW01").one()
+            self.assertEqual(imported.role, "student")
+            self.assertTrue(check_password_hash(imported.password_hash, "StudentInitial123"))
+
+    def test_document_quiz_staging_is_private_to_the_uploader(self):
+        self.login("P45-PROFA", "ProfessorPassword123")
+        source = (
+            "An operating system manages computer hardware and software resources. "
+            "A process is a program in execution. Memory management allocates and "
+            "deallocates main memory. File systems organize data into files and folders. "
+            "A kernel is the core component of an operating system."
+        )
+        response = self.client.post(
+            "/tests/ai-generator",
+            data={"document": (io.BytesIO(source.encode()), "study-notes.txt")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 302)
+        token = urlparse(response.location).path.rsplit("/", 1)[-1]
+        self.assertEqual(self.client.get(f"/tests/ai-generator/{token}").status_code, 200)
+        self.client.post("/logout")
+        self.login("P45-PROFB", "ProfessorPassword123")
+        self.assertEqual(self.client.get(f"/tests/ai-generator/{token}").status_code, 403)
+
+    def test_resource_upload_is_visible_only_to_its_assigned_class(self):
+        self.login("P45-PROFA", "ProfessorPassword123")
+        response = self.client.post(
+            "/resources/upload",
+            data={
+                "title": "Class A Notes", "category": "note",
+                "subject": "Programming", "course": "BCA",
+                "year": "First Year", "section": "A",
+                "file": (io.BytesIO(b"sample class notes"), "notes.txt"),
+            },
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        with app.app_context():
+            resource = Resource.query.filter_by(title="Class A Notes").one()
+            stored_name = resource.filename
+        self.client.post("/logout")
+        self.login("P45-STUA", "StudentPassword123")
+        self.assertEqual(self.client.get("/resources?category=note").status_code, 200)
+        self.assertIn(b"Class A Notes", self.client.get("/resources?category=note").data)
+        self.client.post("/logout")
+        self.login("P45-STUB", "StudentPassword123")
+        self.assertNotIn(b"Class A Notes", self.client.get("/resources?category=note").data)
+        self.assertEqual(self.client.get(f"/uploads/{stored_name}").status_code, 403)
+
+    def test_assignment_submission_and_professor_grading_complete_the_workflow(self):
+        with app.app_context():
+            assignment = Assignment(
+                title="Phase 4 Coursework", description="Submit a text file",
+                subject="Programming", course="BCA", year="First Year",
+                section="A", created_by=self.professor_a_id,
+            )
+            db.session.add(assignment)
+            db.session.commit()
+            assignment_id = assignment.id
+        self.login("P45-STUA", "StudentPassword123")
+        response = self.client.post(
+            f"/assignments/{assignment_id}/submit",
+            data={"file": (io.BytesIO(b"my assignment"), "answer.txt")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        with app.app_context():
+            submission = Submission.query.filter_by(assignment_id=assignment_id).one()
+            submission_id = submission.id
+        self.client.post("/logout")
+        self.login("P45-PROFA", "ProfessorPassword123")
+        response = self.client.post(
+            f"/submissions/{submission_id}/grade",
+            data={"marks": "8.5", "feedback": "Good work"},
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        with app.app_context():
+            saved = db.session.get(Submission, submission_id)
+            self.assertEqual(saved.marks, 8.5)
+            self.assertEqual(saved.feedback, "Good work")
+
+    def test_announcement_visibility_and_department_wide_restriction(self):
+        self.login("P45-PROFA", "ProfessorPassword123")
+        response = self.client.post(
+            "/announcements/create",
+            data={"title": "Class A Notice", "body": "Bring your notes.",
+                  "audience": "BCA|First Year|A"},
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        forbidden = self.client.post(
+            "/announcements/create",
+            data={"title": "Department Notice", "body": "All students.",
+                  "audience": "department"},
+        )
+        self.assertEqual(forbidden.status_code, 403)
+        self.client.post("/logout")
+        self.login("P45-STUA", "StudentPassword123")
+        self.assertIn(b"Class A Notice", self.client.get("/announcements").data)
+        self.client.post("/logout")
+        self.login("P45-STUB", "StudentPassword123")
+        self.assertNotIn(b"Class A Notice", self.client.get("/announcements").data)
+
+    def test_calendar_event_creation_and_class_visibility(self):
+        self.login("P45-PROFA", "ProfessorPassword123")
+        response = self.client.post(
+            "/calendar/events/create",
+            data={"title": "Class A Seminar", "description": "Department seminar",
+                  "category": "seminar", "event_date": "2027-01-20",
+                  "audience": "BCA|First Year|A"},
+        )
+        self.assertEqual(response.status_code, 302)
+        with app.app_context():
+            event = AcademicEvent.query.filter_by(title="Class A Seminar").one()
+            event_id = event.id
+        self.client.post("/logout")
+        self.login("P45-STUA", "StudentPassword123")
+        self.assertEqual(self.client.get(f"/calendar/events/{event_id}").status_code, 200)
+        self.client.post("/logout")
+        self.login("P45-STUB", "StudentPassword123")
+        self.assertEqual(self.client.get(f"/calendar/events/{event_id}").status_code, 404)
+
+    def test_professor_recovery_question_resets_password(self):
+        with app.app_context():
+            professor = db.session.get(User, self.professor_a_id)
+            professor.recovery_question = "Favourite colour?"
+            professor.recovery_answer_hash = generate_password_hash("blue")
+            db.session.commit()
+        response = self.client.post(
+            "/forgot-professor-password",
+            data={"dno": "P45-PROFA", "answer": "BLUE",
+                  "new_password": "RecoveredPassword123"},
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Password reset", response.data)
+        self.assertIn(b"Dashboard", self.login("P45-PROFA", "RecoveredPassword123"))
+
+    def test_upload_rejects_disallowed_extension_without_creating_record(self):
+        self.login("P45-PROFA", "ProfessorPassword123")
+        response = self.client.post(
+            "/resources/upload",
+            data={"title": "Bad upload", "category": "note",
+                  "course": "BCA", "year": "First Year", "section": "A",
+                  "file": (io.BytesIO(b"not executable"), "payload.exe")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"File type not allowed", response.data)
+        with app.app_context():
+            self.assertIsNone(Resource.query.filter_by(title="Bad upload").first())
+
+    def test_eight_failed_logins_trigger_account_throttle(self):
+        for _ in range(8):
+            response = self.client.post(
+                "/login", data={"dno": "P45-STUA", "password": "incorrect"}
+            )
+            self.assertIn(response.status_code, (200, 302))
+        blocked = self.client.post(
+            "/login", data={"dno": "P45-STUA", "password": "StudentPassword123"}
+        )
+        self.assertEqual(blocked.status_code, 429)
+        with app.app_context():
+            self.assertGreaterEqual(
+                LoginEvent.query.filter_by(login_name="P45-STUA", event="failed_login").count(),
+                8,
+            )
+
+    def test_student_cannot_create_calendar_events_or_access_staff_upload_tools(self):
+        self.login("P45-STUA", "StudentPassword123")
+        self.assertEqual(self.client.get("/calendar/events/create").status_code, 403)
+        self.assertEqual(self.client.get("/resources/upload").status_code, 403)
+        self.assertEqual(self.client.get("/admin/users/bulk").status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()
