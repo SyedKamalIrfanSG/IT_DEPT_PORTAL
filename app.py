@@ -4911,6 +4911,34 @@ def assignments():
     assignment_list = q.options(
         joinedload(Assignment.creator)
     ).all()
+
+    # Build assignment workflow counts without changing the existing schema.
+    # Counts are scoped to each assignment's class and active student accounts.
+    assignment_stats = {}
+    if current_user.role in ("professor", "superadmin"):
+        for assignment in assignment_list:
+            total_students = User.query.filter_by(
+                role="student",
+                course=assignment.course,
+                year=assignment.year,
+                section=assignment.section,
+                is_active_account=True
+            ).count()
+            submission_query = Submission.query.filter_by(
+                assignment_id=assignment.id
+            )
+            submitted_count = submission_query.count()
+            graded_count = submission_query.filter(
+                Submission.marks.isnot(None)
+            ).count()
+            assignment_stats[assignment.id] = {
+                "total": total_students,
+                "submitted": submitted_count,
+                "graded": graded_count,
+                "awaiting_grading": submitted_count - graded_count,
+                "not_submitted": max(total_students - submitted_count, 0)
+            }
+
     submissions_by_assignment = {}
     grading_dates = {}
 
@@ -4934,7 +4962,8 @@ def assignments():
         "assignments.html",
         assignments=assignment_list,
         submissions_by_assignment=submissions_by_assignment,
-        grading_dates=grading_dates
+        grading_dates=grading_dates,
+        assignment_stats=assignment_stats
     )
 
 
@@ -5129,11 +5158,31 @@ def view_submissions(assignment_id):
         submission.id for submission in submissions
     )
 
+    # Include students who have not submitted so staff can track the whole class.
+    class_students = User.query.filter_by(
+        role="student",
+        course=assignment.course,
+        year=assignment.year,
+        section=assignment.section,
+        is_active_account=True
+    ).order_by(User.name.asc()).all()
+    submitted_student_ids = {submission.student_id for submission in submissions}
+    pending_students = [
+        student for student in class_students
+        if student.id not in submitted_student_ids
+    ]
+    graded_count = sum(1 for submission in submissions if submission.marks is not None)
+
     return render_template(
         "submissions.html",
         assignment=assignment,
         submissions=submissions,
-        grading_dates=grading_dates
+        grading_dates=grading_dates,
+        total_students=len(class_students),
+        submitted_count=len(submissions),
+        graded_count=graded_count,
+        awaiting_grading_count=len(submissions) - graded_count,
+        pending_students=pending_students
     )
 
 
