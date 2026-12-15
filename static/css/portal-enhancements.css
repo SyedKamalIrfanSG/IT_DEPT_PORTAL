@@ -1,0 +1,42 @@
+/* Profile menu and theme refresh */
+.profile-trigger{display:flex;align-items:center;gap:.65rem;color:#fff;border:1px solid #ffffff35;border-radius:999px;padding:.35rem .8rem;background:#ffffff12}
+.profile-trigger:hover,.profile-trigger:focus{color:#fff;background:#ffffff20}
+.profile-trigger strong{font-size:.82rem;line-height:1.2}.profile-trigger small{font-size:.72rem;color:#c5d1e2}
+.profile-avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#dce7ff;color:#244b86;font-weight:800}
+.profile-menu{min-width:230px;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px #0b183022}
+.theme-switch{width:32px;height:18px;border-radius:20px;background:#aeb8c7;position:relative;display:inline-block;transition:background .2s}
+.theme-switch:after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:white;transition:transform .2s}
+.theme-switch.is-on{background:#315efb}.theme-switch.is-on:after{transform:translateX(14px)}
+.academic-calendar-table{table-layout:fixed;min-width:700px}
+.academic-calendar-table th{padding:12px;text-align:center;background:#f3f6fc;color:#52627a;font-size:.78rem;letter-spacing:.06em}
+.academic-calendar-day{height:128px;vertical-align:top!important;padding:9px!important;background:#fff}
+.academic-calendar-day-muted{background:#f8f9fc;color:#a6afbd}
+.academic-calendar-day time{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:50%}
+.academic-calendar-event{font-size:.68rem;line-height:1.35;padding:5px 7px;overflow:hidden}
+.academic-calendar-day:has(time.text-primary){background:#f5f8ff}
+html[data-theme="dark"]{color-scheme:dark;--ink:#e7edf7;--text:#d2dbea;--heading:#c5d8ff;--muted:#a0aec2;--blue:#82a5ff;--blue-hover:#9ab6ff;--line:#2b3a50;--bg:#101827;--focus:#82a5ff}
+html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
+html[data-theme="dark"] .topbar{background:#0a1220}
+html[data-theme="dark"] .hero,html[data-theme="dark"] .dashboard-welcome{background:linear-gradient(120deg,#17243a,#1b2b45);border-color:#30425d}
+html[data-theme="dark"] .hero-card,html[data-theme="dark"] .feature-card,html[data-theme="dark"] .panel,html[data-theme="dark"] .stat-card,html[data-theme="dark"] .action-card,html[data-theme="dark"] .auth-card,html[data-theme="dark"] .form-card,html[data-theme="dark"] .faculty-class-card,html[data-theme="dark"] .professor-class-card,html[data-theme="dark"] .student-academic-activity{background:#182438;border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .hero h1,html[data-theme="dark"] .page-heading h2,html[data-theme="dark"] .form-card h2,html[data-theme="dark"] .action-card h5,html[data-theme="dark"] .panel h2,html[data-theme="dark"] .panel h5,html[data-theme="dark"] .dashboard-item h3{color:var(--ink)}
+html[data-theme="dark"] .text-secondary,html[data-theme="dark"] .text-muted,html[data-theme="dark"] .stat-label,html[data-theme="dark"] .footer{color:var(--muted)!important}
+html[data-theme="dark"] .form-control,html[data-theme="dark"] .form-select,html[data-theme="dark"] textarea,html[data-theme="dark"] input{background:#101a2a;color:var(--ink);border-color:#3a4b63}
+html[data-theme="dark"] .form-control::placeholder,html[data-theme="dark"] input::placeholder{color:#8d9bb0}
+html[data-theme="dark"] .table{--bs-table-bg:transparent;--bs-table-color:var(--ink);--bs-table-border-color:var(--line);--bs-table-hover-bg:#22334b}
+html[data-theme="dark"] .table thead th{color:#aab9cf;background:#1d2b40}
+html[data-theme="dark"] .dropdown-menu{background:#1a2940;border-color:#35465f;color:var(--ink)}
+html[data-theme="dark"] .dropdown-item{color:var(--ink)}
+html[data-theme="dark"] .dropdown-item:hover,html[data-theme="dark"] .dropdown-item:focus{background:#2a3c57;color:#fff}
+html[data-theme="dark"] .dropdown-divider{border-color:var(--line)}
+html[data-theme="dark"] .list-row,html[data-theme="dark"] .dashboard-item,html[data-theme="dark"] .professor-record{border-color:var(--line)}
+html[data-theme="dark"] .question-box,html[data-theme="dark"] .option-line,html[data-theme="dark"] .assignment-feedback,html[data-theme="dark"] .student-upcoming-card{background:#142137;border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .academic-calendar-day{background:#172438}
+html[data-theme="dark"] .academic-calendar-day-muted{background:#111c2c}
+html[data-theme="dark"] .academic-calendar-table th{background:#22334b;color:#c5d2e5}
+html[data-theme="dark"] .academic-calendar-day:has(time.text-primary){background:#1d3150}
+html[data-theme="dark"] .btn-outline-secondary{color:#c8d5e8;border-color:#61718a}
+html[data-theme="dark"] .modal-content{background:#182438;color:var(--ink);border-color:var(--line)}
+@media(max-width:991.98px){.profile-trigger{margin:.75rem 0}.profile-menu{margin-bottom:.75rem}}
+@media(max-width:767.98px){.academic-calendar-day{height:100px;padding:6px!important}.academic-calendar-event{font-size:.62rem;padding:4px}}
+@media(prefers-reduced-motion:reduce){.theme-switch,.theme-switch:after{transition:none}}
