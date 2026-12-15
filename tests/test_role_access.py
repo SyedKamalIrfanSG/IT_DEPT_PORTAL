@@ -80,6 +80,25 @@ class RoleAccessTests(unittest.TestCase):
         self.assertEqual(calendar_response.status_code, 200)
         self.assertEqual(create_response.status_code, 403)
 
+    def test_analytics_page_is_available_to_each_role(self):
+        for dno, password in [
+            ("CI-ADMIN", "AdminPass123"),
+            ("CI-PROF", "ProfessorPass123"),
+            ("CI-STUDENT", "StudentPass123"),
+        ]:
+            with self.subTest(role=dno):
+                self.client = app.test_client()
+                self.login(dno, password)
+                response = self.client.get("/analytics")
+                self.assertEqual(response.status_code, 200)
+
+    def test_calendar_supports_week_and_upcoming_views(self):
+        self.login("CI-STUDENT", "StudentPass123")
+        for url in ("/calendar?view=week&week=2026-12-14", "/calendar?view=upcoming"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+
     def test_professor_event_form_prefills_selected_calendar_date(self):
         self.login("CI-PROF", "ProfessorPass123")
         response = self.client.get("/calendar/events/create?date=2026-12-20")
