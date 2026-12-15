@@ -144,22 +144,40 @@
 
             </ul>
 
-            <div class="d-flex align-items-center gap-3 text-white small">
-                <span>{{ current_user.name }} · {{ current_user.role|title }}</span>
-
-                <a class="btn btn-sm btn-outline-light"
-                   href="{{ url_for('change_password') }}">
-                    Password
-                </a>
-
-                <form method="post" action="{{ url_for('logout') }}" class="d-inline">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-sm btn-light" type="submit">
-                    Logout
+            <div class="dropdown ms-lg-3">
+                <button class="btn btn-outline-light btn-sm rounded-pill d-inline-flex align-items-center gap-2"
+                        id="profileMenu" type="button" data-bs-toggle="dropdown"
+                        aria-expanded="false" aria-label="Open profile menu">
+                    <i class="bi bi-person-circle fs-5" aria-hidden="true"></i>
+                    <span class="d-none d-xl-inline">Profile</span>
+                    <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end profile-menu p-3 shadow"
+                     aria-labelledby="profileMenu">
+                    <div class="profile-identity pb-3 mb-2 border-bottom">
+                        <div class="profile-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></div>
+                        <div class="min-w-0">
+                            <strong class="d-block text-truncate">{{ current_user.name }}</strong>
+                            <span class="small text-secondary">{{ current_user.role|title }}</span>
+                        </div>
+                    </div>
+                    <a class="dropdown-item rounded-2 py-2" href="{{ url_for('change_password') }}">
+                        <i class="bi bi-key me-2"></i>Change password
+                    </a>
+                    <button class="dropdown-item rounded-2 py-2 d-flex align-items-center justify-content-between"
+                            id="themeToggle" type="button">
+                        <span><i class="bi bi-moon-stars me-2" id="themeToggleIcon"></i><span id="themeToggleLabel">Dark mode</span></span>
+                        <span class="theme-switch" aria-hidden="true"><span></span></span>
                     </button>
-                </form>
+                    <div class="dropdown-divider"></div>
+                    <form method="post" action="{{ url_for('logout') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="dropdown-item rounded-2 py-2 text-danger" type="submit">
+                            <i class="bi bi-box-arrow-right me-2"></i>Logout
+                        </button>
+                    </form>
+                </div>
             </div>
-
             {% endif %}
 
         </div>
