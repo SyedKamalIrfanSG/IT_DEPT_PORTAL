@@ -172,6 +172,25 @@ IT_Department_Academic_Portal/
 - The question-wise accuracy chart remains intentionally excluded.
 - Regression tests cover test-scoped analytics, cross-professor test isolation, assignment submission/grading, and cross-class grading denial.
 
+
+## Phase 3 security, reliability and deployment hardening
+
+- Enabled Flask-Login strong session protection.
+- Added browser security headers: MIME-sniffing protection, same-origin framing, strict referrer policy and disabled camera/microphone/location permissions.
+- Authenticated responses use `Cache-Control: no-store` and `Pragma: no-cache` to reduce sensitive-page exposure on shared devices.
+- Login and bulk student registration compare department numbers case-insensitively, preventing duplicate accounts that differ only by letter case.
+- Added automated regression checks for security headers, session protection, case-insensitive login and authenticated-page cache controls.
+- Added [SECURITY.md](SECURITY.md) with production configuration, data handling, backup/restore and incident-response checklists.
+
+Run all regression tests after installing dependencies:
+
+```powershell
+python -m compileall -q app.py document_tools.py wsgi.py
+python -m unittest discover -s tests -v
+```
+
+Phase 3 hardening does not migrate or rewrite existing database records and does not delete uploaded files. Production acceptance still requires validation against the college's actual PostgreSQL database, HTTPS domain, reverse proxy, persistent file volume and backup restoration.
+
 ## Known scope and production considerations
 
 - The app supports BCA and MSc CS with configured year/section lists in `app.py`. Confirm the department's official course/year structure before importing the full student roster.
