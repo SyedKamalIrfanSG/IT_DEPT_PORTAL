@@ -245,5 +245,18 @@ class RoleAccessTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
 
 
+    def test_login_dno_is_case_insensitive_and_authenticated_pages_are_not_cached(self):
+        response = self.client.post(
+            "/login",
+            data={"dno": "ci-student", "password": "StudentPass123"},
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        dashboard = self.client.get("/dashboard")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertEqual(dashboard.headers.get("Cache-Control"), "no-store")
+        self.assertEqual(dashboard.headers.get("Pragma"), "no-cache")
+
+
 if __name__ == "__main__":
     unittest.main()

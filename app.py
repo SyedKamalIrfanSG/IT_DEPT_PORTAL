@@ -21,7 +21,7 @@ from flask_login import (
     login_required, current_user
 )
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import Integer, cast, inspect, text
+from sqlalchemy import Integer, cast, func, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -74,6 +74,31 @@ login_manager.login_view = "login"
 login_manager.login_message_category = "warning"
 
 csrf = CSRFProtect(app)
+
+# Strong session protection invalidates a session when its client fingerprint
+# changes materially (for example, an unexpected IP/user-agent change).
+login_manager.session_protection = "strong"
+
+
+@app.after_request
+def add_security_headers(response):
+    """Apply safe browser defaults without imposing a brittle inline-script CSP."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=()"
+    )
+    if APP_ENV == "production":
+        response.headers.setdefault(
+            "Strict-Transport-Security",
+            "max-age=31536000; includeSubDomains"
+        )
+    if current_user.is_authenticated:
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("Pragma", "no-cache")
+    return response
 
 
 # ============================================================
@@ -1545,7 +1570,7 @@ def login():
             flash("Too many unsuccessful sign-in attempts. Wait 15 minutes before trying again.", "danger")
             return render_template("login.html"), 429
 
-        user = User.query.filter_by(dno=dno).first()
+        user = User.query.filter(func.lower(User.dno) == dno.lower()).first()
 
         if (
             user
@@ -2668,7 +2693,7 @@ def bulk_add_students():
             password = request.form.get(f"password_{index}", str(row.get("password", ""))).strip() or secrets.token_urlsafe(9)
             if (not dno or not name or not valid_class(course, year, section)
                     or len(password) < 8 or dno.casefold() in seen
-                    or User.query.filter_by(dno=dno).first()
+                    or User.query.filter(func.lower(User.dno) == dno.lower()).first()
                     or not professor_has_class(current_user, course, year, section)):
                 skipped += 1
                 continue
@@ -2725,7 +2750,7 @@ def bulk_add_students():
         key = str(row.get("dno", "")).strip().casefold()
         row["valid"] = bool(row.get("dno") and row.get("name") and valid_class(row.get("course"), row.get("year"), row.get("section"))
                             and len(row["password"]) >= 8 and key not in duplicate_keys
-                            and not User.query.filter_by(dno=str(row.get("dno", "")).strip()).first()
+                            and not User.query.filter(func.lower(User.dno) == str(row.get("dno", "")).strip().lower()).first()
                             and professor_has_class(current_user, row.get("course"), row.get("year"), row.get("section")))
         if key:
             duplicate_keys.add(key)
