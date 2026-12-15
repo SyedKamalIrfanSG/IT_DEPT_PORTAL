@@ -62,6 +62,10 @@ class PortalApplicationSmokeTests(unittest.TestCase):
         self.assertNotIn("Question-wise accuracy", template)
         self.assertIn("portal-theme-change", template)
         self.assertIn("applyChartTheme", template)
+        self.assertIn('name="test_id"', template)
+        self.assertIn("professor-class-distribution", template)
+        self.assertIn("admin-class-distribution", template)
+        self.assertIn("monthly_class_trend", Path("app.py").read_text(encoding="utf-8"))
 
     def test_production_cookie_defaults_are_secure(self):
         # Production mode is selected from the environment before app creation.
