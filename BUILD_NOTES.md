@@ -28,4 +28,4 @@
 - Python syntax compilation passed.
 - Five document-tools unit tests passed.
 - All Jinja templates parsed successfully.
-- Flask route-level integration could not be run here because Flask and its extensions were not available in the offline build environment. Install `requirements.txt` and test with representative accounts before college deployment.
+- Flask route-level integration is now exercised by `tests/test_phase4_5_workflows.py` and the existing role-access suite in GitHub Actions. The successful main-branch run on 2026-12-15 executed all 36 tests, including the Phase 4/5 workflows, with no failures. This verifies repository behavior against isolated SQLite fixtures; it does not replace production acceptance against the college's PostgreSQL instance, HTTPS domain, persistent file volume and real user accounts.
