@@ -60,7 +60,7 @@ class PortalApplicationSmokeTests(unittest.TestCase):
         self.assertIn("Upcoming", calendar)
         self.assertIn("create_academic_event", calendar)
         css = Path("static/css/style.css").read_text(encoding="utf-8")
-        self.assertRegex(css, r"@media\\s*\\(max-width:")
+        self.assertRegex(css, r"@media\s*\(max-width:")
         self.assertIn("body.dark-mode", css)
         self.assertIn("day.events[:3]", calendar)
         self.assertIn("calendar-more-events", calendar)
