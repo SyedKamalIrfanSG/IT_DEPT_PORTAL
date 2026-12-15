@@ -4913,7 +4913,7 @@ def assignments():
     ).all()
 
     # Build assignment workflow counts without changing the existing schema.
-    # Counts are scoped to each assignment's class and active student accounts.
+    # Counts are scoped to every enrolled student in each assignment's class.
     assignment_stats = {}
     if current_user.role in ("professor", "superadmin"):
         for assignment in assignment_list:
