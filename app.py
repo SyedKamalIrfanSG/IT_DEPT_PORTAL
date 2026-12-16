@@ -1679,7 +1679,9 @@ def send_account_activation(user, raw_token):
     from integrations import brevo_mailer
     if not brevo_mailer.configured:
         raise RuntimeError("Brevo is not configured.")
-    activation_url = url_for("activate_account", token=raw_token, _external=True)
+    public_base = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/")
+    activation_path = url_for("activate_account", token=raw_token)
+    activation_url = f"{public_base}{activation_path}" if public_base else url_for("activate_account", token=raw_token, _external=True)
     safe_name = escape(user.name)
     safe_url = escape(activation_url)
     html = (
