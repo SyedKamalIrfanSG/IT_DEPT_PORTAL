@@ -97,8 +97,8 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
     def test_bulk_student_registration_reviews_then_creates_only_selected_record(self):
         self.login("P45-PROFA", "ProfessorPassword123")
         roster = (
-            "DNo,Name,Email,Course,Year,Section\\n"
-            "P45-NEW01,Imported Student,imported.student@example.com,BCA,First Year,A\\n"
+            "DNo,Name,Email,Course,Year,Section\n"
+            "P45-NEW01,Imported Student,imported.student@example.com,BCA,First Year,A\n"
         )
         response = self.client.post(
             "/admin/users/bulk",
