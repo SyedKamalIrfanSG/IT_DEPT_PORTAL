@@ -849,12 +849,21 @@ def delete_upload(filename):
 
     if app.config.get("UPLOAD_STORAGE_BACKEND") == "supabase":
         from integrations import supabase_storage
+        remote_ok = True
         try:
             supabase_storage.delete(filename)
-            return True
         except Exception:
+            remote_ok = False
             app.logger.exception("Supabase Storage deletion failed.")
+        # Also clean up any legacy local copy created before storage migration.
+        legacy_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+        try:
+            if os.path.isfile(legacy_path):
+                os.remove(legacy_path)
+        except OSError:
+            app.logger.exception("Could not remove legacy local upload.")
             return False
+        return remote_ok
 
     if os.path.basename(filename) != filename:
         app.logger.error("Refusing to delete upload outside the upload folder.")
@@ -5031,10 +5040,15 @@ def download_upload(filename):
         from integrations import supabase_storage
         try:
             signed_url = supabase_storage.create_signed_url(filename)
+            return redirect(signed_url)
         except Exception:
+            # Preserve access to files uploaded before Supabase Storage was enabled.
+            legacy_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+            if os.path.isfile(legacy_path):
+                app.logger.warning("Serving a legacy local upload while remote storage is unavailable.")
+                return send_from_directory(app.config["UPLOAD_FOLDER"], filename, as_attachment=True)
             app.logger.exception("Could not create Supabase Storage download URL.")
             abort(503)
-        return redirect(signed_url)
 
     return send_from_directory(
         app.config["UPLOAD_FOLDER"],
