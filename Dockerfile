@@ -7,4 +7,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY --chown=portal:portal . .
 USER portal
 EXPOSE 8000
-CMD ["sh", "-c", "gunicorn --workers 3 --threads 4 --timeout 120 --bind 0.0.0.0:${PORT:-8000} wsgi:app"]
+CMD ["sh", "-c", "gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:${PORT:-8000} wsgi:app"]
