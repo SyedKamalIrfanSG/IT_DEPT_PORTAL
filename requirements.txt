@@ -3,7 +3,7 @@ Flask-SQLAlchemy==3.1.1
 Flask-Login==0.6.3
 Flask-WTF==1.2.2
 email-validator==2.2.0
-psycopg[binary]==3.2.9
+psycopg[binary]==3.2.10
 openpyxl==3.1.5
 python-dotenv==1.1.0
 gunicorn==23.0.0; platform_system != "Windows"
