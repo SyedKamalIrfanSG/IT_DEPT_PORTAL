@@ -262,7 +262,7 @@ def parse_student_roster(text: str) -> tuple[list[dict], list[str]]:
                 continue
             records.append({"dno": dno, "name": name, "course": val("course"),
                             "year": val("year"), "section": val("section").upper(),
-                            "password": val("password")})
+                            "password": val("password"), "email": val("email")})
     else:
         # Fallback for simple lists: DNo | Name | Course | Year | Section [| Password].
         for row_num, row in enumerate(parsed, 1):
