@@ -34,7 +34,7 @@ class DocumentToolsTests(unittest.TestCase):
 
     def test_parse_roster_with_student_email(self):
         rows, errors = parse_student_roster(
-            "DNo,Name,Email,Course,Year,Section\\n"
+            "DNo,Name,Email,Course,Year,Section\n"
             "24UBC001,Student One,student@example.com,BCA,Third Year,A"
         )
         self.assertFalse(errors)
