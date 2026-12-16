@@ -16,7 +16,8 @@ Create a Supabase project and use its PostgreSQL connection string for `DATABASE
 1. Create/verify the sending domain or sender address in Brevo.
 2. Create an API key for transactional email.
 3. Set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` on the server.
-4. The mail client sends transactional messages through Brevo's HTTPS API. It does not send account passwords.
+4. Set `PUBLIC_APP_URL` to the canonical HTTPS portal address so activation links use the correct public hostname.
+5. The mail client sends transactional messages through Brevo's HTTPS API. It does not send account passwords.
 
 ## Safety and rollout
 - Do not change the production `DATABASE_URL` until a full database backup has been exported and restored into Supabase successfully.
