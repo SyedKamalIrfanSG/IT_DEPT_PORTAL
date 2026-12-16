@@ -29,7 +29,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Compile Python modules
-        run: python -m compileall -q app.py document_tools.py wsgi.py
+        run: python -m compileall -q app.py document_tools.py integrations.py wsgi.py
 
       - name: Run document and roster tests
         run: python -m unittest discover -s tests -v
