@@ -2805,28 +2805,44 @@ def bulk_add_students():
         if stage.get("kind") != "student_import":
             abort(404)
         selected = set(request.form.getlist("selected_row"))
-        inserted, skipped = 0, 0
-        seen = set()
+        from integrations import brevo_mailer
+        if selected and not brevo_mailer.configured:
+            flash("Configure Brevo before registering students by email. No accounts were created.", "danger")
+            return redirect(url_for("bulk_add_students", token=token))
+
+        inserted, skipped, sent, failed = 0, 0, 0, 0
+        seen_dnos, seen_emails = set(), set()
+        activation_emails = []
         for index, row in enumerate(stage.get("records", [])):
             if str(index) not in selected:
                 continue
             dno = request.form.get(f"dno_{index}", str(row.get("dno", ""))).strip()
             name = request.form.get(f"name_{index}", str(row.get("name", ""))).strip()
+            email = normalize_email_address(request.form.get(f"email_{index}", str(row.get("email", ""))))
             course = request.form.get(f"course_{index}", str(row.get("course", ""))).strip()
             year = request.form.get(f"year_{index}", str(row.get("year", ""))).strip()
             section = request.form.get(f"section_{index}", str(row.get("section", ""))).strip().upper()
-            password = request.form.get(f"password_{index}", str(row.get("password", ""))).strip() or secrets.token_urlsafe(9)
-            if (not dno or not name or not valid_class(course, year, section)
-                    or len(password) < 8 or dno.casefold() in seen
+            dno_key = dno.casefold()
+            if (not dno or not name or not email or not valid_class(course, year, section)
+                    or dno_key in seen_dnos or email in seen_emails
                     or User.query.filter(func.lower(User.dno) == dno.lower()).first()
+                    or User.query.filter(func.lower(User.email) == email).first()
                     or not professor_has_class(current_user, course, year, section)):
                 skipped += 1
                 continue
-            seen.add(dno.casefold())
-            db.session.add(User(dno=dno, name=name[:120],
-                                password_hash=generate_password_hash(password), role="student",
-                                course=course, year=year, section=section))
+            seen_dnos.add(dno_key)
+            seen_emails.add(email)
+            student = User(
+                dno=dno, name=name[:120],
+                password_hash=generate_password_hash(secrets.token_urlsafe(40)),
+                role="student", email=email, email_verified=False,
+                course=course, year=year, section=section
+            )
+            db.session.add(student)
+            db.session.flush()
+            activation_emails.append((student, issue_account_activation(student)))
             inserted += 1
+
         if inserted:
             try:
                 log_activity(f"Bulk registered {inserted} student account(s) from reviewed document")
@@ -2835,13 +2851,23 @@ def bulk_add_students():
                 db.session.rollback()
                 skipped += inserted
                 inserted = 0
-                flash("A student number was registered by another user during this import. No records from this batch were saved; review the roster and retry.", "danger")
+                activation_emails = []
+                flash("A student number or email was registered by another user during this import. No records from this batch were saved; review the roster and retry.", "danger")
         else:
             db.session.rollback()
+
+        for student, raw_token in activation_emails:
+            try:
+                send_account_activation(student, raw_token)
+                sent += 1
+            except Exception:
+                app.logger.exception("Bulk student activation email failed.")
+                failed += 1
+
         _delete_stage(token)
         if inserted or skipped:
-            flash(f"Bulk registration completed: {inserted} added, {skipped} skipped. Give students their initial passwords securely.",
-                  "success" if inserted else "warning")
+            flash(f"Bulk registration: {inserted} added, {sent} activation emails sent, {failed} emails failed, {skipped} skipped. Use Resend activation for failed emails.",
+                  "success" if inserted and not failed else "warning")
         return redirect(url_for("manage_users", role="student"))
 
     uploaded = request.files.get("document")
@@ -2860,25 +2886,34 @@ def bulk_add_students():
     except Exception as exc:
         flash(str(exc) if isinstance(exc, ValueError) else "Could not read this roster. Use CSV, XLSX, PDF, DOCX, PPTX or TXT.", "danger")
         return redirect(url_for("bulk_add_students"))
+
     defaults = {"course": request.form.get("default_course", "").strip(),
                 "year": request.form.get("default_year", "").strip(),
                 "section": request.form.get("default_section", "").strip().upper()}
-    duplicate_keys = set()
+    duplicate_dnos, duplicate_emails = set(), set()
     for row in records:
         for field in ("course", "year", "section"):
             if not row.get(field):
                 row[field] = defaults[field]
         row["course"] = normalize_course(row.get("course", ""))
         row["year"] = normalize_year(row.get("year", ""))
-        row["section"] = re.sub(r"^section\s*", "", str(row.get("section", "")), flags=re.I).upper()
-        row["password"] = str(row.get("password", "")).strip() or secrets.token_urlsafe(9)
-        key = str(row.get("dno", "")).strip().casefold()
-        row["valid"] = bool(row.get("dno") and row.get("name") and valid_class(row.get("course"), row.get("year"), row.get("section"))
-                            and len(row["password"]) >= 8 and key not in duplicate_keys
-                            and not User.query.filter(func.lower(User.dno) == str(row.get("dno", "")).strip().lower()).first()
-                            and professor_has_class(current_user, row.get("course"), row.get("year"), row.get("section")))
-        if key:
-            duplicate_keys.add(key)
+        row["section"] = re.sub(r"^section\\s*", "", str(row.get("section", "")), flags=re.I).upper()
+        row["email"] = normalize_email_address(row.get("email", "")) or ""
+        dno_key = str(row.get("dno", "")).strip().casefold()
+        email_key = row["email"]
+        row["valid"] = bool(
+            row.get("dno") and row.get("name") and email_key
+            and valid_class(row.get("course"), row.get("year"), row.get("section"))
+            and dno_key not in duplicate_dnos and email_key not in duplicate_emails
+            and not User.query.filter(func.lower(User.dno) == str(row.get("dno", "")).strip().lower()).first()
+            and not User.query.filter(func.lower(User.email) == email_key).first()
+            and professor_has_class(current_user, row.get("course"), row.get("year"), row.get("section"))
+        )
+        if dno_key:
+            duplicate_dnos.add(dno_key)
+        if email_key:
+            duplicate_emails.add(email_key)
+
     token = uuid.uuid4().hex
     _write_stage(token, {"owner_id": current_user.id, "kind": "student_import", "filename": filename,
                          "records": records, "parse_errors": parse_errors})
