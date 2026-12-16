@@ -67,6 +67,9 @@ app.config["SQLALCHEMY_DATABASE_URI"] = db_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True, "pool_recycle": 300}
 app.config["UPLOAD_FOLDER"] = os.path.abspath(os.getenv("UPLOAD_FOLDER", "uploads"))
+app.config["UPLOAD_STORAGE_BACKEND"] = os.getenv("UPLOAD_STORAGE_BACKEND", "local").strip().lower()
+if app.config["UPLOAD_STORAGE_BACKEND"] not in {"local", "supabase"}:
+    raise RuntimeError("UPLOAD_STORAGE_BACKEND must be either local or supabase.")
 app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_CONTENT_LENGTH", 16 * 1024 * 1024))
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
