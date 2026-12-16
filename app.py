@@ -7,6 +7,7 @@ import math
 import os
 import secrets
 import hmac
+import hashlib
 from datetime import date as date_type, datetime, time as time_type, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
@@ -27,6 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
+from email_validator import validate_email, EmailNotValidError
 
 
 # ============================================================
@@ -235,6 +237,8 @@ class User(UserMixin, db.Model):
     section = db.Column(db.String(5))
 
     subject = db.Column(db.String(120))
+    email = db.Column(db.String(254), unique=True, index=True)
+    email_verified = db.Column(db.Boolean, default=False, nullable=False)
 
     is_active_account = db.Column(
         db.Boolean,
@@ -253,6 +257,18 @@ class User(UserMixin, db.Model):
     @property
     def is_active(self):
         return self.is_active_account
+
+
+class AccountActivation(db.Model):
+    """Single-use activation token; only a SHA-256 hash is stored."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"),
+                        nullable=False, index=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=current_time, nullable=False)
+    user = db.relationship("User", backref=db.backref("activation_tokens", cascade="all, delete-orphan"))
 
 
 class Notification(db.Model):
@@ -1590,6 +1606,9 @@ def login():
             and user.is_active_account
             and check_password_hash(user.password_hash, password)
         ):
+            if user.role == "student" and user.email and not user.email_verified:
+                flash("Activate your account using the link sent to your email before signing in.", "warning")
+                return render_template("login.html"), 403
 
             login_user(user)
 
@@ -1624,6 +1643,99 @@ def login():
         )
 
     return render_template("login.html")
+
+
+def normalize_email_address(value):
+    try:
+        result = validate_email((value or "").strip(), check_deliverability=False)
+        return result.normalized.lower()
+    except EmailNotValidError:
+        return None
+
+
+def issue_account_activation(user):
+    raw_token = secrets.token_urlsafe(32)
+    db.session.add(AccountActivation(
+        user_id=user.id,
+        token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+        expires_at=current_time() + timedelta(hours=24)
+    ))
+    return raw_token
+
+
+def send_account_activation(user, raw_token):
+    from integrations import brevo_mailer
+    if not brevo_mailer.configured:
+        raise RuntimeError("Brevo is not configured.")
+    activation_url = url_for("activate_account", token=raw_token, _external=True)
+    safe_name = escape(user.name)
+    safe_url = escape(activation_url)
+    html = (
+        f"<p>Hello {safe_name},</p>"
+        "<p>Your IT Department Academic Portal account is ready.</p>"
+        f'<p><a href="{safe_url}">Activate your account and set your password</a></p>'
+        "<p>This one-time link expires in 24 hours. If you did not expect this email, ignore it.</p>"
+    )
+    return brevo_mailer.send_email(
+        user.email, user.name, "Activate your IT Department Portal account",
+        html, f"Hello {user.name}, activate your account and set your password: {activation_url} "
+        "This link expires in 24 hours."
+    )
+
+
+@app.route("/activate-account/<token>", methods=["GET", "POST"])
+def activate_account(token):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{30,100}", token or ""):
+        abort(404)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    activation = AccountActivation.query.filter_by(token_hash=token_hash).first()
+    if (not activation or activation.used_at is not None
+            or activation.expires_at < current_time()
+            or not activation.user or not activation.user.is_active_account):
+        return render_template("activate_account.html", invalid=True), 400
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirmation = request.form.get("confirmation", "")
+        if len(password) < 10:
+            flash("Choose a password with at least 10 characters.", "danger")
+        elif password != confirmation:
+            flash("The passwords do not match.", "danger")
+        else:
+            activation.user.password_hash = generate_password_hash(password)
+            activation.user.email_verified = True
+            activation.used_at = current_time()
+            db.session.commit()
+            flash("Your email is verified and your account is activated. You can now sign in.", "success")
+            return redirect(url_for("login"))
+    return render_template("activate_account.html", invalid=False, email=activation.user.email)
+
+
+@app.route("/admin/users/<int:user_id>/resend-activation", methods=["POST"])
+@roles_required("superadmin", "professor")
+def resend_student_activation(user_id):
+    student = db.get_or_404(User, user_id)
+    if student.role != "student" or not student.email:
+        abort(404)
+    if current_user.role == "professor":
+        require_class_access(student.course, student.year, student.section)
+    if student.email_verified:
+        flash("This student's email is already verified.", "info")
+        return redirect(url_for("manage_users", role="student"))
+    from integrations import brevo_mailer
+    if not brevo_mailer.configured:
+        flash("Brevo is not configured. No email was sent.", "danger")
+        return redirect(url_for("manage_users", role="student"))
+    AccountActivation.query.filter_by(user_id=student.id, used_at=None).update({"used_at": current_time()})
+    raw_token = issue_account_activation(student)
+    db.session.commit()
+    try:
+        send_account_activation(student, raw_token)
+        flash("A new activation link has been sent.", "success")
+    except Exception:
+        app.logger.exception("Activation resend failed.")
+        flash("Could not send the activation email. Check Brevo configuration.", "danger")
+    return redirect(url_for("manage_users", role="student"))
 
 
 # ============================================================
@@ -2869,18 +2981,18 @@ def add_user():
         dno = request.form.get("dno", "").strip()
         name = request.form.get("name", "").strip()
         password = request.form.get("password", "")
+        email = normalize_email_address(request.form.get("email", "")) if role == "student" else None
 
         course = request.form.get("course")
         year = request.form.get("year")
         section = request.form.get("section")
 
-        if not dno or not name or len(password) < 8:
-
-            flash(
-                "DNo./username, name and a password of at least 8 characters are required.",
-                "danger"
-            )
-
+        if not dno or not name or (role == "professor" and len(password) < 8):
+            flash("DNo./username, name and a professor password of at least 8 characters are required.", "danger")
+        elif role == "student" and not email:
+            flash("Enter a valid student email address.", "danger")
+        elif role == "student" and User.query.filter(func.lower(User.email) == email).first():
+            flash("That email address is already registered.", "danger")
         elif User.query.filter_by(dno=dno).first():
 
             flash("That DNo./username already exists.", "danger")
@@ -2906,26 +3018,30 @@ def add_user():
             user = User(
                 dno=dno,
                 name=name,
-                password_hash=generate_password_hash(password),
+                password_hash=generate_password_hash(password if role == "professor" else secrets.token_urlsafe(40)),
                 role=role,
+                email=email,
+                email_verified=(role != "student"),
                 course=course if role == "student" else None,
                 year=year if role == "student" else None,
                 section=section if role == "student" else None,
-                subject=(
-                    request.form.get("subject", "").strip()
-                    if role == "professor"
-                    else None
-                )
+                subject=(request.form.get("subject", "").strip() if role == "professor" else None)
             )
-
             db.session.add(user)
-
+            db.session.flush()
+            activation_token = issue_account_activation(user) if role == "student" else None
             log_activity(f"Created {role} account: {dno}")
-
             db.session.commit()
 
-            flash(f"{role.title()} account created.", "success")
-
+            if role == "student":
+                try:
+                    send_account_activation(user, activation_token)
+                    flash("Student account created. An activation link has been sent to the student's email.", "success")
+                except Exception:
+                    app.logger.exception("Student activation email could not be sent.")
+                    flash("Student account was created, but the activation email could not be sent. Configure Brevo and use Resend activation.", "warning")
+            else:
+                flash("Professor account created.", "success")
             return redirect(url_for("manage_users", role=role))
 
     return render_template(
@@ -6133,6 +6249,21 @@ def ensure_resource_description_column():
     with db.engine.begin() as connection:
         connection.exec_driver_sql(
             "ALTER TABLE resource ADD COLUMN description TEXT"
+        )
+
+
+def ensure_user_email_columns():
+    """Add email fields to existing databases without changing existing accounts."""
+    columns = {column["name"] for column in inspect(db.engine).get_columns("user")}
+    with db.engine.begin() as connection:
+        if "email" not in columns:
+            connection.exec_driver_sql('ALTER TABLE "user" ADD COLUMN email VARCHAR(254)')
+        if "email_verified" not in columns:
+            connection.exec_driver_sql(
+                'ALTER TABLE "user" ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE'
+            )
+        connection.exec_driver_sql(
+            'CREATE UNIQUE INDEX IF NOT EXISTS uq_user_email ON "user" (email)'
         )
 
 
