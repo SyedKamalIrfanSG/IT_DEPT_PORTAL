@@ -261,3 +261,8 @@ The public `/health` endpoint performs a lightweight database connectivity check
 ### Phase 6 completion boundary
 
 Repository-side release preparation, deployment preflight tooling, health endpoint regression coverage, Python compilation, application tests and template parsing are automated in CI. A live production deployment is deliberately not claimed: it requires the college's PostgreSQL service, HTTPS domain/reverse proxy, persistent storage, real role accounts, and an observed backup restoration. Those external services and acceptance actions cannot be completed from this repository alone.
+
+
+## Optional Supabase Storage and Brevo email integrations
+
+See [`docs/SUPABASE_BREVO_SETUP.md`](docs/SUPABASE_BREVO_SETUP.md) for server-side configuration. Supabase Storage can hold private portal uploads and Brevo can send student account activation links. Student passwords are set by students through single-use, 24-hour activation links; passwords are never emailed. Keep `UPLOAD_STORAGE_BACKEND=local` until the private bucket and service credentials have been configured and verified. Existing Render database and file data must be backed up and migrated separately before changing production configuration.
