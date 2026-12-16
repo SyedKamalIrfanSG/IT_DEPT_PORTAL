@@ -800,18 +800,25 @@ def save_upload(file):
         )
 
     safe = secure_filename(file.filename)
-
     if not safe:
         raise ValueError("Invalid filename.")
 
     stored = f"{secrets.token_hex(16)}_{safe}"
 
-    file.save(
-        os.path.join(
-            app.config["UPLOAD_FOLDER"],
-            stored
-        )
-    )
+    if app.config.get("UPLOAD_STORAGE_BACKEND") == "supabase":
+        from integrations import supabase_storage
+        try:
+            content = file.read()
+            supabase_storage.upload(
+                stored,
+                content,
+                file.mimetype or "application/octet-stream"
+            )
+        except Exception:
+            app.logger.exception("Supabase Storage upload failed.")
+            raise ValueError("File storage is temporarily unavailable. Please try again.")
+    else:
+        file.save(os.path.join(app.config["UPLOAD_FOLDER"], stored))
 
     return stored
 
@@ -821,15 +828,20 @@ def delete_upload(filename):
     if not filename:
         return True
 
+    if app.config.get("UPLOAD_STORAGE_BACKEND") == "supabase":
+        from integrations import supabase_storage
+        try:
+            supabase_storage.delete(filename)
+            return True
+        except Exception:
+            app.logger.exception("Supabase Storage deletion failed.")
+            return False
+
     if os.path.basename(filename) != filename:
         app.logger.error("Refusing to delete upload outside the upload folder.")
         return False
 
-    path = os.path.join(
-        app.config["UPLOAD_FOLDER"],
-        filename
-    )
-
+    path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
     if not os.path.isfile(path):
         return True
 
@@ -4860,6 +4872,15 @@ def download_upload(filename):
     else:
 
         abort(404)
+
+    if app.config.get("UPLOAD_STORAGE_BACKEND") == "supabase":
+        from integrations import supabase_storage
+        try:
+            signed_url = supabase_storage.create_signed_url(filename)
+        except Exception:
+            app.logger.exception("Could not create Supabase Storage download URL.")
+            abort(503)
+        return redirect(signed_url)
 
     return send_from_directory(
         app.config["UPLOAD_FOLDER"],
