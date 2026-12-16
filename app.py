@@ -6,6 +6,7 @@ import click
 import math
 import os
 import secrets
+import hmac
 from datetime import date as date_type, datetime, time as time_type, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
@@ -13,7 +14,7 @@ from markupsafe import escape
 
 from flask import (
     Flask, render_template, redirect, url_for, flash,
-    request, abort, send_from_directory
+    request, abort, send_from_directory, render_template_string
 )
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import (
@@ -6112,6 +6113,99 @@ def ensure_resource_description_column():
         connection.exec_driver_sql(
             "ALTER TABLE resource ADD COLUMN description TEXT"
         )
+
+
+@app.route("/initial-admin-setup", methods=["GET", "POST"])
+def initial_admin_setup():
+    """One-time, secret-key-protected first Super Administrator setup."""
+    if User.query.filter_by(role="superadmin").first():
+        abort(404)
+
+    if request.method == "POST":
+        supplied_token = request.form.get("setup_token", "")
+        if not hmac.compare_digest(supplied_token, app.config["SECRET_KEY"]):
+            abort(403)
+
+        dno = request.form.get("dno", "").strip()
+        name = request.form.get("name", "").strip()
+        password = request.form.get("password", "")
+        confirmation = request.form.get("confirmation", "")
+
+        if not dno or not name:
+            return render_template_string(SETUP_ADMIN_HTML, error="Enter the DNo. and full name."), 400
+        if len(password) < 12:
+            return render_template_string(SETUP_ADMIN_HTML, error="Password must be at least 12 characters."), 400
+        if password != confirmation:
+            return render_template_string(SETUP_ADMIN_HTML, error="The passwords do not match."), 400
+        if User.query.filter_by(dno=dno).first():
+            return render_template_string(SETUP_ADMIN_HTML, error="That DNo. is already in use."), 400
+
+        try:
+            # Serialize first-admin creation requests on PostgreSQL.
+            if db.engine.dialect.name == "postgresql":
+                db.session.execute(text("SELECT pg_advisory_xact_lock(8675309)"))
+            if User.query.filter_by(role="superadmin").first():
+                db.session.rollback()
+                abort(404)
+            if User.query.filter_by(dno=dno).first():
+                db.session.rollback()
+                return render_template_string(SETUP_ADMIN_HTML, error="That DNo. is already in use."), 400
+
+            admin = User(
+                dno=dno,
+                name=name,
+                password_hash=generate_password_hash(password),
+                role="superadmin"
+            )
+            db.session.add(admin)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Initial Super Administrator setup failed.")
+            return render_template_string(SETUP_ADMIN_HTML, error="Setup failed. Please try again or contact the application administrator."), 500
+
+        return render_template_string(SETUP_ADMIN_SUCCESS_HTML, dno=dno)
+
+    return render_template_string(SETUP_ADMIN_HTML, error=None)
+
+
+SETUP_ADMIN_HTML = """
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Initial Super Administrator Setup</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f3f5f9;margin:0;min-height:100vh;display:grid;place-items:center;color:#172033}
+main{background:white;width:min(92%,440px);padding:30px;border-radius:14px;box-shadow:0 8px 30px #17203318}
+h1{font-size:23px;margin:0 0 8px}p{color:#647084;line-height:1.5}
+label{display:block;font-weight:600;margin:16px 0 6px}
+input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #ccd3df;border-radius:7px;font-size:15px}
+button{margin-top:22px;width:100%;padding:13px;background:#263f75;color:white;border:0;border-radius:7px;font-weight:700;font-size:15px;cursor:pointer}
+.error{background:#fff0f0;color:#a21d27;padding:10px;border-radius:7px}
+.note{font-size:13px}
+</style></head>
+<body><main>
+<h1>Initial Super Administrator Setup</h1>
+<p>Create the first administrator account for your department portal. This page becomes unavailable after the account is created.</p>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Setup secret (your Render SECRET_KEY)</label><input type="password" name="setup_token" required autocomplete="off">
+<label>Administrator DNo. / Username</label><input name="dno" required maxlength="40">
+<label>Full name</label><input name="name" required maxlength="120">
+<label>Password (minimum 12 characters)</label><input type="password" name="password" required minlength="12" autocomplete="new-password">
+<label>Confirm password</label><input type="password" name="confirmation" required minlength="12" autocomplete="new-password">
+<button type="submit">Create Super Administrator</button>
+</form><p class="note">Keep your administrator username and password private.</p>
+</main></body></html>
+"""
+
+SETUP_ADMIN_SUCCESS_HTML = """
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Administrator Created</title>
+<style>body{font-family:Arial,sans-serif;background:#f3f5f9;min-height:100vh;display:grid;place-items:center;color:#172033}main{background:white;padding:32px;border-radius:14px;max-width:440px}a{color:#2456a6}</style></head>
+<body><main><h1>Super Administrator created</h1><p>The first administrator account for <strong>{{ dno }}</strong> has been created successfully.</p><p>You can now <a href="{{ url_for('login') }}">go to the portal login page</a>.</p></main></body></html>
+"""
 
 
 @app.cli.command("init-db")
