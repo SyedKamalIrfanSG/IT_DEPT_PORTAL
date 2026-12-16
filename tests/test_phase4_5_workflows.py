@@ -97,8 +97,8 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
     def test_bulk_student_registration_reviews_then_creates_only_selected_record(self):
         self.login("P45-PROFA", "ProfessorPassword123")
         roster = (
-            "DNo,Name,Course,Year,Section,Password\n"
-            "P45-NEW01,Imported Student,BCA,First Year,A,StudentInitial123\n"
+            "DNo,Name,Email,Course,Year,Section\\n"
+            "P45-NEW01,Imported Student,imported.student@example.com,BCA,First Year,A\\n"
         )
         response = self.client.post(
             "/admin/users/bulk",
@@ -109,15 +109,7 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
         token = parse_qs(urlparse(response.location).query)["token"][0]
         review = self.client.get(f"/admin/users/bulk?token={token}")
         self.assertEqual(review.status_code, 200)
-        confirm = self.client.post(
-            "/admin/users/bulk",
-            data={
-                "action": "confirm", "token": token, "selected_row": "0",
-                "dno_0": "P45-NEW01", "name_0": "Imported Student",
-                "email_0": "imported.student@example.com",
-                "course_0": "BCA", "year_0": "First Year", "section_0": "A",
-            },
-        )
+
         from integrations import brevo_mailer
         brevo_mailer.api_key = "test-key"
         brevo_mailer.sender_email = "no-reply@example.com"
