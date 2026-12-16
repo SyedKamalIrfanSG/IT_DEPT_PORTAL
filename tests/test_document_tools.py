@@ -32,6 +32,14 @@ class DocumentToolsTests(unittest.TestCase):
         self.assertEqual(rows[0]["dno"], "24UBC001")
         self.assertEqual(rows[0]["section"], "A")
 
+    def test_parse_roster_with_student_email(self):
+        rows, errors = parse_student_roster(
+            "DNo,Name,Email,Course,Year,Section\\n"
+            "24UBC001,Student One,student@example.com,BCA,Third Year,A"
+        )
+        self.assertFalse(errors)
+        self.assertEqual(rows[0]["email"], "student@example.com")
+
     def test_parse_pdf_style_roster_lines(self):
         rows, errors = parse_student_roster(
             "24UBC001 Syed Kamal Irfan BCA Third Year A\n"
