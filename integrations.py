@@ -77,9 +77,19 @@ class SupabaseStorage:
             signed = payload.get("signedURL") or payload.get("signedUrl")
             if not signed:
                 raise ValueError("No signed URL returned")
-            if signed.startswith("/"):
-                return self.url + signed
-            return signed
+
+            # Supabase Storage may return a path relative to its API root
+            # ("/object/sign/..."), rather than the project root. Include
+            # "/storage/v1" when converting that path into a browser URL.
+            if signed.startswith(("https://", "http://")):
+                return signed
+            if signed.startswith("/storage/v1/"):
+                return f"{self.url}{signed}"
+            if signed.startswith("/object/"):
+                return f"{self.url}/storage/v1{signed}"
+            if signed.startswith("object/"):
+                return f"{self.url}/storage/v1/{signed}"
+            raise ValueError("Unexpected signed URL format")
         except (ValueError, AttributeError) as exc:
             raise IntegrationError("Supabase Storage returned an invalid signed URL.") from exc
 
