@@ -3,6 +3,7 @@ import io
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -96,8 +97,8 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
     def test_bulk_student_registration_reviews_then_creates_only_selected_record(self):
         self.login("P45-PROFA", "ProfessorPassword123")
         roster = (
-            "DNo,Name,Course,Year,Section,Password\n"
-            "P45-NEW01,Imported Student,BCA,First Year,A,StudentInitial123\n"
+            "DNo,Name,Email,Course,Year,Section\n"
+            "P45-NEW01,Imported Student,imported.student@example.com,BCA,First Year,A\n"
         )
         response = self.client.post(
             "/admin/users/bulk",
@@ -108,20 +109,27 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
         token = parse_qs(urlparse(response.location).query)["token"][0]
         review = self.client.get(f"/admin/users/bulk?token={token}")
         self.assertEqual(review.status_code, 200)
-        confirm = self.client.post(
-            "/admin/users/bulk",
-            data={
-                "action": "confirm", "token": token, "selected_row": "0",
-                "dno_0": "P45-NEW01", "name_0": "Imported Student",
-                "course_0": "BCA", "year_0": "First Year", "section_0": "A",
-                "password_0": "StudentInitial123",
-            },
-        )
+
+        from integrations import brevo_mailer
+        brevo_mailer.api_key = "test-key"
+        brevo_mailer.sender_email = "no-reply@example.com"
+        with patch("app.send_account_activation") as send_mock:
+            confirm = self.client.post(
+                "/admin/users/bulk",
+                data={
+                    "action": "confirm", "token": token, "selected_row": "0",
+                    "dno_0": "P45-NEW01", "name_0": "Imported Student",
+                    "email_0": "imported.student@example.com",
+                    "course_0": "BCA", "year_0": "First Year", "section_0": "A",
+                },
+            )
         self.assertEqual(confirm.status_code, 302)
+        send_mock.assert_called_once()
         with app.app_context():
             imported = User.query.filter_by(dno="P45-NEW01").one()
             self.assertEqual(imported.role, "student")
-            self.assertTrue(check_password_hash(imported.password_hash, "StudentInitial123"))
+            self.assertEqual(imported.email, "imported.student@example.com")
+            self.assertFalse(imported.email_verified)
 
     def test_document_quiz_staging_is_private_to_the_uploader(self):
         self.login("P45-PROFA", "ProfessorPassword123")

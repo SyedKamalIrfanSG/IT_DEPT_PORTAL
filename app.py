@@ -7,6 +7,7 @@ import math
 import os
 import secrets
 import hmac
+import hashlib
 from datetime import date as date_type, datetime, time as time_type, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
@@ -27,6 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
+from email_validator import validate_email, EmailNotValidError
 
 
 # ============================================================
@@ -65,6 +67,9 @@ app.config["SQLALCHEMY_DATABASE_URI"] = db_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True, "pool_recycle": 300}
 app.config["UPLOAD_FOLDER"] = os.path.abspath(os.getenv("UPLOAD_FOLDER", "uploads"))
+app.config["UPLOAD_STORAGE_BACKEND"] = os.getenv("UPLOAD_STORAGE_BACKEND", "local").strip().lower()
+if app.config["UPLOAD_STORAGE_BACKEND"] not in {"local", "supabase"}:
+    raise RuntimeError("UPLOAD_STORAGE_BACKEND must be either local or supabase.")
 app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_CONTENT_LENGTH", 16 * 1024 * 1024))
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
@@ -235,6 +240,8 @@ class User(UserMixin, db.Model):
     section = db.Column(db.String(5))
 
     subject = db.Column(db.String(120))
+    email = db.Column(db.String(254), unique=True, index=True)
+    email_verified = db.Column(db.Boolean, default=False, nullable=False)
 
     is_active_account = db.Column(
         db.Boolean,
@@ -253,6 +260,18 @@ class User(UserMixin, db.Model):
     @property
     def is_active(self):
         return self.is_active_account
+
+
+class AccountActivation(db.Model):
+    """Single-use activation token; only a SHA-256 hash is stored."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"),
+                        nullable=False, index=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=current_time, nullable=False)
+    user = db.relationship("User", backref=db.backref("activation_tokens", cascade="all, delete-orphan"))
 
 
 class Notification(db.Model):
@@ -800,18 +819,25 @@ def save_upload(file):
         )
 
     safe = secure_filename(file.filename)
-
     if not safe:
         raise ValueError("Invalid filename.")
 
     stored = f"{secrets.token_hex(16)}_{safe}"
 
-    file.save(
-        os.path.join(
-            app.config["UPLOAD_FOLDER"],
-            stored
-        )
-    )
+    if app.config.get("UPLOAD_STORAGE_BACKEND") == "supabase":
+        from integrations import supabase_storage
+        try:
+            content = file.read()
+            supabase_storage.upload(
+                stored,
+                content,
+                file.mimetype or "application/octet-stream"
+            )
+        except Exception:
+            app.logger.exception("Supabase Storage upload failed.")
+            raise ValueError("File storage is temporarily unavailable. Please try again.")
+    else:
+        file.save(os.path.join(app.config["UPLOAD_FOLDER"], stored))
 
     return stored
 
@@ -821,15 +847,29 @@ def delete_upload(filename):
     if not filename:
         return True
 
+    if app.config.get("UPLOAD_STORAGE_BACKEND") == "supabase":
+        from integrations import supabase_storage
+        remote_ok = True
+        try:
+            supabase_storage.delete(filename)
+        except Exception:
+            remote_ok = False
+            app.logger.exception("Supabase Storage deletion failed.")
+        # Also clean up any legacy local copy created before storage migration.
+        legacy_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+        try:
+            if os.path.isfile(legacy_path):
+                os.remove(legacy_path)
+        except OSError:
+            app.logger.exception("Could not remove legacy local upload.")
+            return False
+        return remote_ok
+
     if os.path.basename(filename) != filename:
         app.logger.error("Refusing to delete upload outside the upload folder.")
         return False
 
-    path = os.path.join(
-        app.config["UPLOAD_FOLDER"],
-        filename
-    )
-
+    path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
     if not os.path.isfile(path):
         return True
 
@@ -1578,6 +1618,9 @@ def login():
             and user.is_active_account
             and check_password_hash(user.password_hash, password)
         ):
+            if user.role == "student" and user.email and not user.email_verified:
+                flash("Activate your account using the link sent to your email before signing in.", "warning")
+                return render_template("login.html"), 403
 
             login_user(user)
 
@@ -1612,6 +1655,101 @@ def login():
         )
 
     return render_template("login.html")
+
+
+def normalize_email_address(value):
+    try:
+        result = validate_email((value or "").strip(), check_deliverability=False)
+        return result.normalized.lower()
+    except EmailNotValidError:
+        return None
+
+
+def issue_account_activation(user):
+    raw_token = secrets.token_urlsafe(32)
+    db.session.add(AccountActivation(
+        user_id=user.id,
+        token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+        expires_at=current_time() + timedelta(hours=24)
+    ))
+    return raw_token
+
+
+def send_account_activation(user, raw_token):
+    from integrations import brevo_mailer
+    if not brevo_mailer.configured:
+        raise RuntimeError("Brevo is not configured.")
+    public_base = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/")
+    activation_path = url_for("activate_account", token=raw_token)
+    activation_url = f"{public_base}{activation_path}" if public_base else url_for("activate_account", token=raw_token, _external=True)
+    safe_name = escape(user.name)
+    safe_url = escape(activation_url)
+    html = (
+        f"<p>Hello {safe_name},</p>"
+        "<p>Your IT Department Academic Portal account is ready.</p>"
+        f'<p><a href="{safe_url}">Activate your account and set your password</a></p>'
+        "<p>This one-time link expires in 24 hours. If you did not expect this email, ignore it.</p>"
+    )
+    return brevo_mailer.send_email(
+        user.email, user.name, "Activate your IT Department Portal account",
+        html, f"Hello {user.name}, activate your account and set your password: {activation_url} "
+        "This link expires in 24 hours."
+    )
+
+
+@app.route("/activate-account/<token>", methods=["GET", "POST"])
+def activate_account(token):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{30,100}", token or ""):
+        abort(404)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    activation = AccountActivation.query.filter_by(token_hash=token_hash).first()
+    if (not activation or activation.used_at is not None
+            or activation.expires_at < current_time()
+            or not activation.user or not activation.user.is_active_account):
+        return render_template("activate_account.html", invalid=True), 400
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirmation = request.form.get("confirmation", "")
+        if len(password) < 10:
+            flash("Choose a password with at least 10 characters.", "danger")
+        elif password != confirmation:
+            flash("The passwords do not match.", "danger")
+        else:
+            activation.user.password_hash = generate_password_hash(password)
+            activation.user.email_verified = True
+            activation.used_at = current_time()
+            db.session.commit()
+            flash("Your email is verified and your account is activated. You can now sign in.", "success")
+            return redirect(url_for("login"))
+    return render_template("activate_account.html", invalid=False, email=activation.user.email)
+
+
+@app.route("/admin/users/<int:user_id>/resend-activation", methods=["POST"])
+@roles_required("superadmin", "professor")
+def resend_student_activation(user_id):
+    student = db.get_or_404(User, user_id)
+    if student.role != "student" or not student.email:
+        abort(404)
+    if current_user.role == "professor":
+        require_class_access(student.course, student.year, student.section)
+    if student.email_verified:
+        flash("This student's email is already verified.", "info")
+        return redirect(url_for("manage_users", role="student"))
+    from integrations import brevo_mailer
+    if not brevo_mailer.configured:
+        flash("Brevo is not configured. No email was sent.", "danger")
+        return redirect(url_for("manage_users", role="student"))
+    AccountActivation.query.filter_by(user_id=student.id, used_at=None).update({"used_at": current_time()})
+    raw_token = issue_account_activation(student)
+    db.session.commit()
+    try:
+        send_account_activation(student, raw_token)
+        flash("A new activation link has been sent.", "success")
+    except Exception:
+        app.logger.exception("Activation resend failed.")
+        flash("Could not send the activation email. Check Brevo configuration.", "danger")
+    return redirect(url_for("manage_users", role="student"))
 
 
 # ============================================================
@@ -2681,28 +2819,44 @@ def bulk_add_students():
         if stage.get("kind") != "student_import":
             abort(404)
         selected = set(request.form.getlist("selected_row"))
-        inserted, skipped = 0, 0
-        seen = set()
+        from integrations import brevo_mailer
+        if selected and not brevo_mailer.configured:
+            flash("Configure Brevo before registering students by email. No accounts were created.", "danger")
+            return redirect(url_for("bulk_add_students", token=token))
+
+        inserted, skipped, sent, failed = 0, 0, 0, 0
+        seen_dnos, seen_emails = set(), set()
+        activation_emails = []
         for index, row in enumerate(stage.get("records", [])):
             if str(index) not in selected:
                 continue
             dno = request.form.get(f"dno_{index}", str(row.get("dno", ""))).strip()
             name = request.form.get(f"name_{index}", str(row.get("name", ""))).strip()
+            email = normalize_email_address(request.form.get(f"email_{index}", str(row.get("email", ""))))
             course = request.form.get(f"course_{index}", str(row.get("course", ""))).strip()
             year = request.form.get(f"year_{index}", str(row.get("year", ""))).strip()
             section = request.form.get(f"section_{index}", str(row.get("section", ""))).strip().upper()
-            password = request.form.get(f"password_{index}", str(row.get("password", ""))).strip() or secrets.token_urlsafe(9)
-            if (not dno or not name or not valid_class(course, year, section)
-                    or len(password) < 8 or dno.casefold() in seen
+            dno_key = dno.casefold()
+            if (not dno or not name or not email or not valid_class(course, year, section)
+                    or dno_key in seen_dnos or email in seen_emails
                     or User.query.filter(func.lower(User.dno) == dno.lower()).first()
+                    or User.query.filter(func.lower(User.email) == email).first()
                     or not professor_has_class(current_user, course, year, section)):
                 skipped += 1
                 continue
-            seen.add(dno.casefold())
-            db.session.add(User(dno=dno, name=name[:120],
-                                password_hash=generate_password_hash(password), role="student",
-                                course=course, year=year, section=section))
+            seen_dnos.add(dno_key)
+            seen_emails.add(email)
+            student = User(
+                dno=dno, name=name[:120],
+                password_hash=generate_password_hash(secrets.token_urlsafe(40)),
+                role="student", email=email, email_verified=False,
+                course=course, year=year, section=section
+            )
+            db.session.add(student)
+            db.session.flush()
+            activation_emails.append((student, issue_account_activation(student)))
             inserted += 1
+
         if inserted:
             try:
                 log_activity(f"Bulk registered {inserted} student account(s) from reviewed document")
@@ -2711,13 +2865,23 @@ def bulk_add_students():
                 db.session.rollback()
                 skipped += inserted
                 inserted = 0
-                flash("A student number was registered by another user during this import. No records from this batch were saved; review the roster and retry.", "danger")
+                activation_emails = []
+                flash("A student number or email was registered by another user during this import. No records from this batch were saved; review the roster and retry.", "danger")
         else:
             db.session.rollback()
+
+        for student, raw_token in activation_emails:
+            try:
+                send_account_activation(student, raw_token)
+                sent += 1
+            except Exception:
+                app.logger.exception("Bulk student activation email failed.")
+                failed += 1
+
         _delete_stage(token)
         if inserted or skipped:
-            flash(f"Bulk registration completed: {inserted} added, {skipped} skipped. Give students their initial passwords securely.",
-                  "success" if inserted else "warning")
+            flash(f"Bulk registration: {inserted} added, {sent} activation emails sent, {failed} emails failed, {skipped} skipped. Use Resend activation for failed emails.",
+                  "success" if inserted and not failed else "warning")
         return redirect(url_for("manage_users", role="student"))
 
     uploaded = request.files.get("document")
@@ -2736,25 +2900,34 @@ def bulk_add_students():
     except Exception as exc:
         flash(str(exc) if isinstance(exc, ValueError) else "Could not read this roster. Use CSV, XLSX, PDF, DOCX, PPTX or TXT.", "danger")
         return redirect(url_for("bulk_add_students"))
+
     defaults = {"course": request.form.get("default_course", "").strip(),
                 "year": request.form.get("default_year", "").strip(),
                 "section": request.form.get("default_section", "").strip().upper()}
-    duplicate_keys = set()
+    duplicate_dnos, duplicate_emails = set(), set()
     for row in records:
         for field in ("course", "year", "section"):
             if not row.get(field):
                 row[field] = defaults[field]
         row["course"] = normalize_course(row.get("course", ""))
         row["year"] = normalize_year(row.get("year", ""))
-        row["section"] = re.sub(r"^section\s*", "", str(row.get("section", "")), flags=re.I).upper()
-        row["password"] = str(row.get("password", "")).strip() or secrets.token_urlsafe(9)
-        key = str(row.get("dno", "")).strip().casefold()
-        row["valid"] = bool(row.get("dno") and row.get("name") and valid_class(row.get("course"), row.get("year"), row.get("section"))
-                            and len(row["password"]) >= 8 and key not in duplicate_keys
-                            and not User.query.filter(func.lower(User.dno) == str(row.get("dno", "")).strip().lower()).first()
-                            and professor_has_class(current_user, row.get("course"), row.get("year"), row.get("section")))
-        if key:
-            duplicate_keys.add(key)
+        row["section"] = re.sub(r"^section\\s*", "", str(row.get("section", "")), flags=re.I).upper()
+        row["email"] = normalize_email_address(row.get("email", "")) or ""
+        dno_key = str(row.get("dno", "")).strip().casefold()
+        email_key = row["email"]
+        row["valid"] = bool(
+            row.get("dno") and row.get("name") and email_key
+            and valid_class(row.get("course"), row.get("year"), row.get("section"))
+            and dno_key not in duplicate_dnos and email_key not in duplicate_emails
+            and not User.query.filter(func.lower(User.dno) == str(row.get("dno", "")).strip().lower()).first()
+            and not User.query.filter(func.lower(User.email) == email_key).first()
+            and professor_has_class(current_user, row.get("course"), row.get("year"), row.get("section"))
+        )
+        if dno_key:
+            duplicate_dnos.add(dno_key)
+        if email_key:
+            duplicate_emails.add(email_key)
+
     token = uuid.uuid4().hex
     _write_stage(token, {"owner_id": current_user.id, "kind": "student_import", "filename": filename,
                          "records": records, "parse_errors": parse_errors})
@@ -2857,18 +3030,18 @@ def add_user():
         dno = request.form.get("dno", "").strip()
         name = request.form.get("name", "").strip()
         password = request.form.get("password", "")
+        email = normalize_email_address(request.form.get("email", "")) if role == "student" else None
 
         course = request.form.get("course")
         year = request.form.get("year")
         section = request.form.get("section")
 
-        if not dno or not name or len(password) < 8:
-
-            flash(
-                "DNo./username, name and a password of at least 8 characters are required.",
-                "danger"
-            )
-
+        if not dno or not name or (role == "professor" and len(password) < 8):
+            flash("DNo./username, name and a professor password of at least 8 characters are required.", "danger")
+        elif role == "student" and not email:
+            flash("Enter a valid student email address.", "danger")
+        elif role == "student" and User.query.filter(func.lower(User.email) == email).first():
+            flash("That email address is already registered.", "danger")
         elif User.query.filter_by(dno=dno).first():
 
             flash("That DNo./username already exists.", "danger")
@@ -2894,26 +3067,30 @@ def add_user():
             user = User(
                 dno=dno,
                 name=name,
-                password_hash=generate_password_hash(password),
+                password_hash=generate_password_hash(password if role == "professor" else secrets.token_urlsafe(40)),
                 role=role,
+                email=email,
+                email_verified=(role != "student"),
                 course=course if role == "student" else None,
                 year=year if role == "student" else None,
                 section=section if role == "student" else None,
-                subject=(
-                    request.form.get("subject", "").strip()
-                    if role == "professor"
-                    else None
-                )
+                subject=(request.form.get("subject", "").strip() if role == "professor" else None)
             )
-
             db.session.add(user)
-
+            db.session.flush()
+            activation_token = issue_account_activation(user) if role == "student" else None
             log_activity(f"Created {role} account: {dno}")
-
             db.session.commit()
 
-            flash(f"{role.title()} account created.", "success")
-
+            if role == "student":
+                try:
+                    send_account_activation(user, activation_token)
+                    flash("Student account created. An activation link has been sent to the student's email.", "success")
+                except Exception:
+                    app.logger.exception("Student activation email could not be sent.")
+                    flash("Student account was created, but the activation email could not be sent. Configure Brevo and use Resend activation.", "warning")
+            else:
+                flash("Professor account created.", "success")
             return redirect(url_for("manage_users", role=role))
 
     return render_template(
@@ -4861,6 +5038,20 @@ def download_upload(filename):
 
         abort(404)
 
+    if app.config.get("UPLOAD_STORAGE_BACKEND") == "supabase":
+        from integrations import supabase_storage
+        try:
+            signed_url = supabase_storage.create_signed_url(filename)
+            return redirect(signed_url)
+        except Exception:
+            # Preserve access to files uploaded before Supabase Storage was enabled.
+            legacy_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+            if os.path.isfile(legacy_path):
+                app.logger.warning("Serving a legacy local upload while remote storage is unavailable.")
+                return send_from_directory(app.config["UPLOAD_FOLDER"], filename, as_attachment=True)
+            app.logger.exception("Could not create Supabase Storage download URL.")
+            abort(503)
+
     return send_from_directory(
         app.config["UPLOAD_FOLDER"],
         filename,
@@ -6112,6 +6303,21 @@ def ensure_resource_description_column():
     with db.engine.begin() as connection:
         connection.exec_driver_sql(
             "ALTER TABLE resource ADD COLUMN description TEXT"
+        )
+
+
+def ensure_user_email_columns():
+    """Add email fields to existing databases without changing existing accounts."""
+    columns = {column["name"] for column in inspect(db.engine).get_columns("user")}
+    with db.engine.begin() as connection:
+        if "email" not in columns:
+            connection.exec_driver_sql('ALTER TABLE "user" ADD COLUMN email VARCHAR(254)')
+        if "email_verified" not in columns:
+            connection.exec_driver_sql(
+                'ALTER TABLE "user" ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE'
+            )
+        connection.exec_driver_sql(
+            'CREATE UNIQUE INDEX IF NOT EXISTS uq_user_email ON "user" (email)'
         )
 
 

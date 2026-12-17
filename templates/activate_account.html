@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Activate Account · IT Department Portal{% endblock %}
+{% block content %}
+<div class="auth-wrap"><div class="auth-form-panel auth-register-panel" style="max-width:520px;margin:3rem auto;">
+{% if invalid %}
+<h2>Activation link unavailable</h2>
+<p class="text-secondary">This link is invalid, expired, already used, or the account is blocked. Ask your professor or administrator to resend the activation email.</p>
+{% else %}
+<div class="eyebrow">ACCOUNT ACTIVATION</div>
+<h2>Set your portal password</h2>
+<p class="text-secondary">Email: {{ email }}</p>
+<form method="post" class="auth-form-fields">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="mb-3"><label class="form-label" for="password">New password (at least 10 characters)</label><input class="form-control" id="password" type="password" name="password" minlength="10" required autocomplete="new-password"></div>
+<div class="mb-3"><label class="form-label" for="confirmation">Confirm password</label><input class="form-control" id="confirmation" type="password" name="confirmation" minlength="10" required autocomplete="new-password"></div>
+<button class="btn btn-primary w-100" type="submit">Activate account</button>
+</form>
+{% endif %}
+</div></div>
+{% endblock %}
