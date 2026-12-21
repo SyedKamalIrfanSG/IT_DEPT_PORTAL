@@ -347,7 +347,9 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
             answer = StudentAnswer.query.filter_by(attempt_id=attempt.id).one()
             self.assertTrue(answer.is_correct)
 
-        self.assertNotIn(b"Automated MCQ Test", self.client.get("/results").data)
+        hidden_results = self.client.get("/results").data
+        self.assertIn(b"No results have been released yet", hidden_results)
+        self.assertIn(b"0 records", hidden_results)
         self.client.post("/logout")
         self.login("P45-PROFA", "ProfessorPassword123")
         released = self.client.post(
