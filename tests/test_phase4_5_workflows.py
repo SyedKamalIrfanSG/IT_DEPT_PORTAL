@@ -7,10 +7,12 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from werkzeug.security import generate_password_hash, check_password_hash
+from datetime import timedelta
 
 from app import (
     app, db, User, ProfessorClass, Resource, Assignment, Submission,
-    Announcement, AcademicEvent, LoginEvent, Test, Question, Attempt, StudentAnswer
+    Announcement, AcademicEvent, LoginEvent, Test, Question, Attempt, StudentAnswer,
+    AccountActivation, issue_account_activation, current_time
 )
 
 
@@ -408,6 +410,78 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
         self.assertIn(b"linked academic or audit records", response.data.lower())
         with app.app_context():
             self.assertIsNotNone(db.session.get(User, student_id))
+
+
+    def test_student_activation_sets_password_verifies_email_and_is_one_time(self):
+        with app.app_context():
+            student = User(
+                dno="P45-ACTIVATE", name="Activation Student",
+                password_hash=generate_password_hash("temporary-unused-password"),
+                role="student", email="activation@example.com",
+                email_verified=False, course="BCA",
+                year="First Year", section="A",
+            )
+            db.session.add(student)
+            db.session.flush()
+            raw_token = issue_account_activation(student)
+            db.session.commit()
+            student_id = student.id
+
+        activation_url = f"/activate-account/{raw_token}"
+        self.assertEqual(self.client.get(activation_url).status_code, 200)
+        mismatch = self.client.post(activation_url, data={
+            "password": "NewSecurePassword123",
+            "confirmation": "DifferentPassword123",
+        })
+        self.assertEqual(mismatch.status_code, 200)
+        with app.app_context():
+            self.assertFalse(db.session.get(User, student_id).email_verified)
+
+        activated = self.client.post(activation_url, data={
+            "password": "NewSecurePassword123",
+            "confirmation": "NewSecurePassword123",
+        })
+        self.assertEqual(activated.status_code, 302)
+        with app.app_context():
+            student = db.session.get(User, student_id)
+            activation = AccountActivation.query.filter_by(user_id=student_id).one()
+            self.assertTrue(student.email_verified)
+            self.assertIsNotNone(activation.used_at)
+            self.assertTrue(check_password_hash(student.password_hash, "NewSecurePassword123"))
+
+        self.assertEqual(self.client.get(activation_url).status_code, 400)
+        login_response = self.login("P45-ACTIVATE", "NewSecurePassword123")
+        self.assertEqual(login_response.status_code, 200)
+        self.assertIn(b"Dashboard", login_response.data)
+
+    def test_expired_or_blocked_student_activation_links_are_rejected(self):
+        with app.app_context():
+            expired_student = User(
+                dno="P45-EXPIRED", name="Expired Student",
+                password_hash=generate_password_hash("unused-password"),
+                role="student", email="expired@example.com",
+                email_verified=False, course="BCA",
+                year="First Year", section="A",
+            )
+            blocked_student = User(
+                dno="P45-BLOCKED", name="Blocked Student",
+                password_hash=generate_password_hash("unused-password"),
+                role="student", email="blocked@example.com",
+                email_verified=False, is_active_account=False,
+                course="BCA", year="First Year", section="A",
+            )
+            db.session.add_all([expired_student, blocked_student])
+            db.session.flush()
+            expired_token = issue_account_activation(expired_student)
+            blocked_token = issue_account_activation(blocked_student)
+            expired_activation = AccountActivation.query.filter_by(
+                user_id=expired_student.id
+            ).one()
+            expired_activation.expires_at = current_time() - timedelta(seconds=1)
+            db.session.commit()
+
+        self.assertEqual(self.client.get(f"/activate-account/{expired_token}").status_code, 400)
+        self.assertEqual(self.client.get(f"/activate-account/{blocked_token}").status_code, 400)
 
 
 if __name__ == "__main__":
