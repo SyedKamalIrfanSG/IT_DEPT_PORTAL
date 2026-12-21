@@ -10,7 +10,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 from app import (
     app, db, User, ProfessorClass, Resource, Assignment, Submission,
-    Announcement, AcademicEvent, LoginEvent
+    Announcement, AcademicEvent, LoginEvent, Test, Question, Attempt, StudentAnswer
 )
 
 
@@ -305,6 +305,109 @@ class PhaseFourFiveRegressionTests(unittest.TestCase):
         self.assertEqual(self.client.get("/calendar/events/create").status_code, 403)
         self.assertEqual(self.client.get("/resources/upload").status_code, 403)
         self.assertEqual(self.client.get("/admin/users/bulk").status_code, 403)
+
+
+    def test_professor_creates_mcq_student_submits_and_results_are_released(self):
+        self.login("P45-PROFA", "ProfessorPassword123")
+        created = self.client.post(
+            "/tests/create",
+            data={
+                "title": "Automated MCQ Test", "subject": "Programming",
+                "course": "BCA", "year": "First Year", "section": "A",
+                "duration": "10", "published": "on",
+                "prompt[]": ["Which language is used for this portal backend?"],
+                "option_a[]": ["Java"], "option_b[]": ["Python"],
+                "option_c[]": ["C++"], "option_d[]": ["Ruby"],
+                "correct[]": ["B"], "marks[]": ["5"],
+            }, follow_redirects=True,
+        )
+        self.assertEqual(created.status_code, 200)
+        with app.app_context():
+            test = Test.query.filter_by(title="Automated MCQ Test").one()
+            self.assertTrue(test.published)
+            self.assertEqual(test.total_marks, 5)
+            question_id, test_id = test.questions[0].id, test.id
+
+        self.client.post("/logout")
+        self.login("P45-STUA", "StudentPassword123")
+        self.assertEqual(self.client.get(f"/tests/{test_id}/take").status_code, 200)
+        submitted = self.client.post(
+            f"/tests/{test_id}/take", data={str(question_id): "B"},
+            follow_redirects=True,
+        )
+        self.assertEqual(submitted.status_code, 200)
+        with app.app_context():
+            attempt = Attempt.query.filter_by(
+                test_id=test_id, student_id=self.student_a_id
+            ).one()
+            self.assertEqual(attempt.status, "submitted")
+            self.assertEqual(attempt.score, 5)
+            answer = StudentAnswer.query.filter_by(attempt_id=attempt.id).one()
+            self.assertTrue(answer.is_correct)
+
+        self.assertNotIn(b"Automated MCQ Test", self.client.get("/results").data)
+        self.client.post("/logout")
+        self.login("P45-PROFA", "ProfessorPassword123")
+        released = self.client.post(
+            f"/tests/{test_id}/manage", data={"action": "release_results"},
+            follow_redirects=True,
+        )
+        self.assertEqual(released.status_code, 200)
+        self.client.post("/logout")
+        self.login("P45-STUA", "StudentPassword123")
+        self.assertIn(b"Automated MCQ Test", self.client.get("/results").data)
+
+    def test_professor_can_block_and_unblock_student_login(self):
+        with app.app_context():
+            student = db.session.get(User, self.student_a_id)
+            student.is_active_account = True
+            db.session.commit()
+            student_id = student.id
+        self.login("P45-PROFA", "ProfessorPassword123")
+        self.assertEqual(self.client.post(
+            f"/admin/users/{student_id}/toggle", follow_redirects=True
+        ).status_code, 200)
+        self.client.post("/logout")
+        rejected = self.client.post(
+            "/login", data={"dno": "P45-STUA", "password": "StudentPassword123"},
+            follow_redirects=True,
+        )
+        self.assertIn(b"blocked", rejected.data.lower())
+
+        self.client.post("/login", data={
+            "dno": "P45-PROFA", "password": "ProfessorPassword123"
+        })
+        self.assertEqual(self.client.post(
+            f"/admin/users/{student_id}/toggle", follow_redirects=True
+        ).status_code, 200)
+        self.client.post("/logout")
+        accepted = self.login("P45-STUA", "StudentPassword123")
+        self.assertEqual(accepted.status_code, 200)
+        self.assertIn(b"Dashboard", accepted.data)
+
+    def test_student_with_academic_history_cannot_be_hard_deleted(self):
+        with app.app_context():
+            test = Test(
+                title="Deletion Guard Test", subject="Programming",
+                course="BCA", year="First Year", section="A",
+                created_by=self.professor_a_id,
+            )
+            db.session.add(test)
+            db.session.flush()
+            db.session.add(Attempt(
+                test_id=test.id, student_id=self.student_a_id,
+                score=0, max_score=0, status="submitted",
+            ))
+            db.session.commit()
+            student_id = self.student_a_id
+        self.login("P45-PROFA", "ProfessorPassword123")
+        response = self.client.post(
+            f"/admin/users/{student_id}/delete", follow_redirects=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"linked academic or audit records", response.data.lower())
+        with app.app_context():
+            self.assertIsNotNone(db.session.get(User, student_id))
 
 
 if __name__ == "__main__":
