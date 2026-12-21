@@ -41,12 +41,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install coverage
 
       - name: Compile Python modules
         run: python -m compileall -q app.py document_tools.py integrations.py wsgi.py
 
       - name: Run automated regression tests
-        run: python -m unittest discover -s tests -v
+        run: coverage run --source=app,document_tools,integrations -m unittest discover -s tests -v
+
+      - name: Generate coverage reports
+        run: |
+          coverage report -m
+          coverage xml -o coverage.xml
 
       - name: Parse all Jinja templates
         run: |
@@ -60,6 +66,15 @@ jobs:
                   print(f"OK {path}")
               print(f"Validated {len(templates)} templates.")
           PY
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-test-coverage
+          path: coverage.xml
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Report result
         if: always()
