@@ -219,6 +219,7 @@ HEADER_ALIASES = {
     "year": {"year", "academic year", "study year", "class year"},
     "section": {"section", "sec", "class section"},
     "password": {"password", "initial password", "login password"},
+    "email": {"email", "email address", "student email", "e mail"},
 }
 
 
@@ -261,7 +262,7 @@ def parse_student_roster(text: str) -> tuple[list[dict], list[str]]:
                 continue
             records.append({"dno": dno, "name": name, "course": val("course"),
                             "year": val("year"), "section": val("section").upper(),
-                            "password": val("password")})
+                            "password": val("password"), "email": val("email")})
     else:
         # Fallback for simple lists: DNo | Name | Course | Year | Section [| Password].
         for row_num, row in enumerate(parsed, 1):
@@ -270,7 +271,8 @@ def parse_student_roster(text: str) -> tuple[list[dict], list[str]]:
             records.append({"dno": str(row[0]).strip(), "name": str(row[1]).strip(),
                             "course": str(row[2]).strip(), "year": str(row[3]).strip(),
                             "section": str(row[4]).strip().upper(),
-                            "password": str(row[5]).strip() if len(row) > 5 else ""})
+                            "password": str(row[5]).strip() if len(row) > 5 else "",
+                            "email": str(row[6]).strip() if len(row) > 6 else ""})
     if not records:
         # Heuristic for text extracted from PDF/Word tables that lost cell delimiters.
         row_pattern = re.compile(

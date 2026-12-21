@@ -2,17 +2,31 @@ name: Portal CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/supabase-brevo-integration
   pull_request:
-    branches: [main]
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: portal-ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Automated portal tests (Python 3.13)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      SECRET_KEY: ci-only-secret-key-not-for-production
+      DATABASE_URL: sqlite:///ci-test.db
+      APP_ENV: development
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -27,22 +41,50 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install coverage
 
       - name: Compile Python modules
-        run: python -m compileall -q app.py document_tools.py wsgi.py
+        run: python -m compileall -q app.py document_tools.py integrations.py wsgi.py
 
-      - name: Run document and roster tests
-        run: python -m unittest discover -s tests -v
+      - name: Run automated regression tests
+        run: coverage run --source=app,document_tools,integrations -m unittest discover -s tests -v
+
+      - name: Generate coverage reports
+        run: |
+          coverage report -m
+          coverage xml -o coverage.xml
 
       - name: Parse all Jinja templates
-        env:
-          SECRET_KEY: ci-only-secret-key-not-for-production
         run: |
           python - <<'PY'
           from pathlib import Path
           from app import app
           with app.app_context():
-              for path in Path("templates").glob("*.html"):
+              templates = sorted(Path("templates").glob("*.html"))
+              for path in templates:
                   app.jinja_env.get_template(path.name)
                   print(f"OK {path}")
+              print(f"Validated {len(templates)} templates.")
           PY
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-test-coverage
+          path: coverage.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Report result
+        if: always()
+        run: |
+          {
+            echo "## Academic Portal automated checks"
+            echo ""
+            echo "- Python compilation"
+            echo "- Unit and regression tests"
+            echo "- Jinja template parsing"
+            echo ""
+            echo "See the job steps above for individual results."
+          } >> "$GITHUB_STEP_SUMMARY"

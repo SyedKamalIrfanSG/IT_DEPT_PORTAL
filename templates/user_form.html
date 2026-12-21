@@ -53,11 +53,20 @@
                            placeholder="Enter DNo. or username">
                 </div>
 
+                {% if role == 'student' %}
+                <div class="mb-3">
+                    <label class="form-label" for="email">Student email address</label>
+                    <input class="form-control" id="email" type="email" name="email" required
+                           maxlength="254" autocomplete="email" placeholder="student@example.com">
+                    <div class="form-text">Brevo sends a one-time activation link. The student creates their own password.</div>
+                </div>
+                {% else %}
                 <div class="mb-3">
                     <label class="form-label" for="password">Initial password (at least 8 characters)</label>
                     <input class="form-control" id="password" type="password" name="password" required
                            minlength="8" autocomplete="new-password" placeholder="Set an initial password">
                 </div>
+                {% endif %}
 
                 {% if role == 'student' %}
                 <div class="row g-3">
