@@ -807,3 +807,109 @@ body.dark-mode.portal-shell main .alert{
   filter:saturate(1.18) brightness(1.06);
   box-shadow:0 18px 38px rgba(0,180,220,.36),0 0 0 2px rgba(0,229,255,.30),0 0 34px rgba(0,229,255,.48)!important;
 }
+
+
+/* Theme-aware dashboard cards: dark mode cyan neon, light mode neon navy */
+.portal-shell main .stat-card,
+.portal-shell main .dashboard-stat,
+.portal-shell main .student-stat-card,
+.portal-shell main .professor-stat-card{
+  position:relative;isolation:isolate;overflow:hidden;border:0!important;
+  border-radius:19px;
+  transition:transform .24s cubic-bezier(.2,.75,.25,1),box-shadow .24s ease,filter .24s ease;
+}
+body:not(.dark-mode) .portal-shell main .stat-card,
+body:not(.dark-mode) .portal-shell main .dashboard-stat,
+body:not(.dark-mode) .portal-shell main .student-stat-card,
+body:not(.dark-mode) .portal-shell main .professor-stat-card{
+  color:#f4f8ff!important;
+  background:linear-gradient(135deg,#06142f 0%,#09285d 52%,#123f80 100%)!important;
+  box-shadow:0 10px 28px rgba(3,18,48,.27),0 0 20px rgba(30,105,255,.22);
+}
+body:not(.dark-mode) .portal-shell main .stat-card .stat-number,
+body:not(.dark-mode) .portal-shell main .stat-card .stat-label,
+body:not(.dark-mode) .portal-shell main .dashboard-stat .stat-number,
+body:not(.dark-mode) .portal-shell main .dashboard-stat .stat-label,
+body:not(.dark-mode) .portal-shell main .student-stat-card .stat-number,
+body:not(.dark-mode) .portal-shell main .student-stat-card .stat-label,
+body:not(.dark-mode) .portal-shell main .professor-stat-card .stat-number,
+body:not(.dark-mode) .portal-shell main .professor-stat-card .stat-label{color:#f4f8ff!important}
+body:not(.dark-mode) .portal-shell main .stat-card .stat-icon,
+body:not(.dark-mode) .portal-shell main .dashboard-stat .stat-icon,
+body:not(.dark-mode) .portal-shell main .student-stat-card .stat-icon,
+body:not(.dark-mode) .portal-shell main .professor-stat-card .professor-stat-icon{
+  color:#a8d4ff!important;background:rgba(82,151,255,.2)!important
+}
+body.dark-mode .portal-shell main .stat-card,
+body.dark-mode .portal-shell main .dashboard-stat,
+body.dark-mode .portal-shell main .student-stat-card,
+body.dark-mode .portal-shell main .professor-stat-card{
+  color:#032a3a!important;
+  background:linear-gradient(135deg,#00f5ff 0%,#00d9f2 48%,#00a9d8 100%)!important;
+  box-shadow:0 10px 28px rgba(0,210,240,.24),0 0 22px rgba(0,235,255,.24);
+}
+body.dark-mode .portal-shell main .stat-card .stat-number,
+body.dark-mode .portal-shell main .stat-card .stat-label,
+body.dark-mode .portal-shell main .dashboard-stat .stat-number,
+body.dark-mode .portal-shell main .dashboard-stat .stat-label,
+body.dark-mode .portal-shell main .student-stat-card .stat-number,
+body.dark-mode .portal-shell main .student-stat-card .stat-label,
+body.dark-mode .portal-shell main .professor-stat-card .stat-number,
+body.dark-mode .portal-shell main .professor-stat-card .stat-label{color:#032a3a!important}
+body.dark-mode .portal-shell main .stat-card .stat-icon,
+body.dark-mode .portal-shell main .dashboard-stat .stat-icon,
+body.dark-mode .portal-shell main .student-stat-card .stat-icon,
+body.dark-mode .portal-shell main .professor-stat-card .professor-stat-icon{
+  color:#00465c!important;background:rgba(255,255,255,.32)!important
+}
+.portal-shell main .stat-card:hover,
+.portal-shell main .dashboard-stat:hover,
+.portal-shell main .student-stat-card:hover,
+.portal-shell main .professor-stat-card:hover{
+  transform:translateY(-7px) scale(1.015);
+  filter:brightness(1.09) saturate(1.12);
+}
+body:not(.dark-mode) .portal-shell main .stat-card:hover,
+body:not(.dark-mode) .portal-shell main .dashboard-stat:hover,
+body:not(.dark-mode) .portal-shell main .student-stat-card:hover,
+body:not(.dark-mode) .portal-shell main .professor-stat-card:hover{
+  box-shadow:0 18px 38px rgba(3,18,48,.36),0 0 0 1px rgba(83,156,255,.3),0 0 32px rgba(39,125,255,.38)!important
+}
+body.dark-mode .portal-shell main .stat-card:hover,
+body.dark-mode .portal-shell main .dashboard-stat:hover,
+body.dark-mode .portal-shell main .student-stat-card:hover,
+body.dark-mode .portal-shell main .professor-stat-card:hover{
+  box-shadow:0 18px 38px rgba(0,210,240,.34),0 0 0 2px rgba(0,238,255,.34),0 0 36px rgba(0,238,255,.5)!important
+}
+.portal-shell .topbar>.container-fluid{display:flex;flex-wrap:nowrap;align-items:center;min-width:0}
+.portal-shell .navbar-brand{flex:0 0 auto;min-width:0}
+.portal-shell .navbar-toggler{flex:0 0 auto;margin-left:auto}
+.portal-shell .topbar .navbar-collapse{min-width:0}
+.portal-shell .topbar .navbar-collapse .navbar-nav{min-width:0}
+.portal-shell .topbar .dropdown.ms-lg-3{flex:0 0 auto;margin-left:12px!important}
+@media(min-width:1200px) and (max-width:1399.98px){
+  .portal-shell .navbar-brand{gap:9px;margin-right:8px}
+  .portal-shell .navbar-brand .brand-mark{width:46px;height:46px;flex-basis:46px}
+  .portal-shell .navbar-brand .brand-name{font-size:1.15rem}
+}
+@media(max-width:1399.98px){
+  .portal-shell .navbar-expand-xxl .navbar-collapse:not(.show){display:none!important}
+  .portal-shell .navbar-expand-xxl .navbar-collapse.show{display:block!important;position:absolute;z-index:1050;top:100%;left:0;right:0;padding:14px 20px 18px;background:#101d35;box-shadow:0 14px 24px rgba(3,14,35,.24)}
+  .portal-shell .navbar-expand-xxl .navbar-collapse .navbar-nav{align-items:stretch}
+  .portal-shell .navbar-expand-xxl .navbar-collapse .nav-link{padding:.55rem .75rem!important}
+  .portal-shell .navbar-expand-xxl .navbar-collapse .dropdown-menu{position:static!important;float:none;width:100%;margin:5px 0 10px}
+  .portal-shell .topbar{position:relative}
+}
+@media(max-width:575.98px){
+  .portal-shell .topbar>.container-fluid{padding-inline:12px!important;gap:8px}
+  .portal-shell .navbar-brand .brand-mark{width:42px;height:42px;flex-basis:42px}
+  .portal-shell .navbar-brand .brand-name{font-size:1rem}
+  .portal-shell #profileMenu{padding:.38rem .55rem;min-height:40px}
+  .portal-shell .topbar .dropdown.ms-lg-3{margin-left:6px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .portal-shell main .stat-card,.portal-shell main .dashboard-stat,
+  .portal-shell main .student-stat-card,.portal-shell main .professor-stat-card{transition:none}
+  .portal-shell main .stat-card:hover,.portal-shell main .dashboard-stat:hover,
+  .portal-shell main .student-stat-card:hover,.portal-shell main .professor-stat-card:hover{transform:none}
+}
