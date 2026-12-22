@@ -1101,3 +1101,21 @@ body.portal-shell.dark-mode main .professor-stat-card:hover{
   .portal-shell .topbar .navbar-collapse .navbar-nav{row-gap:4px!important}
   .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{font-size:.95rem!important;font-weight:600}
 }
+
+
+/* Place recent notifications immediately to the left of the profile icon */
+.portal-shell .notification-dropdown{flex:0 0 auto;margin-left:clamp(8px,.7vw,13px)!important}
+.portal-shell #notification-menu{
+  display:inline-flex;align-items:center;justify-content:center;
+  position:relative;width:42px;height:42px;padding:0!important;
+  border-radius:50%;color:#fff!important;
+}
+.portal-shell #notification-menu .bi-bell-fill{font-size:1.05rem}
+.portal-shell #notification-menu .badge{
+  position:absolute;top:-3px;right:-5px;font-size:.62rem;
+  min-width:17px;padding:3px 4px;border:2px solid #17243e;
+}
+.portal-shell .notification-dropdown .dropdown-menu{z-index:1080}
+@media(max-width:1399.98px){
+  .portal-shell .notification-dropdown{margin-left:auto!important;margin-right:8px!important}
+}
