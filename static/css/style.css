@@ -353,13 +353,6 @@ body.portal-shell{
   margin-right:clamp(16px,2vw,34px);
   color:#fff;font-size:1.02rem;font-weight:800;letter-spacing:-.55px;
 }
-.portal-shell .navbar-brand:before{
-  content:"IT";display:grid;place-items:center;width:39px;height:39px;
-  border:1px solid rgba(255,255,255,.2);border-radius:13px;
-  background:linear-gradient(145deg,#557bff,#3153d8);
-  color:white;font:800 .92rem Manrope,sans-serif;
-  box-shadow:0 7px 18px rgba(62,99,238,.35);
-}
 .portal-shell .brand-dot{color:#63d8ef}
 .portal-shell .navbar-nav{gap:3px}
 .portal-shell .navbar-nav .nav-link{
@@ -605,4 +598,25 @@ body.dark-mode.portal-shell .profile-avatar{background:#293d62;color:#c5d4ff}
   .portal-shell .stat-card,.portal-shell .student-stat-card,.portal-shell .professor-stat-card,
   .portal-shell .action-card,.portal-shell .dashboard-quick-action,.portal-shell .professor-quick-action,
   .portal-shell .navbar-nav .nav-link{transition:none}
+}
+
+
+/* Vibrant navy flash messages — clean edges, no colored borders */
+.portal-shell main .alert{
+  color:#f4f8ff;
+  background:linear-gradient(125deg,#071a3d 0%,#102f70 58%,#174a91 100%);
+  border:0!important;
+  border-radius:15px;
+  box-shadow:0 12px 30px rgba(7,26,61,.24),0 0 22px rgba(42,112,255,.18);
+  padding:16px 20px;
+}
+.portal-shell main .alert .btn-close{
+  filter:brightness(0) invert(1);
+  opacity:.82;
+}
+.portal-shell main .alert .btn-close:hover{opacity:1}
+body.dark-mode.portal-shell main .alert{
+  background:linear-gradient(125deg,#061633 0%,#0d2d68 58%,#16488d 100%);
+  color:#f4f8ff;
+  border:0!important;
 }
