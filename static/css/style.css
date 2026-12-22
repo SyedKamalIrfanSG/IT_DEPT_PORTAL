@@ -1020,3 +1020,45 @@ body.portal-shell.dark-mode main .professor-stat-card:hover{
   transform:translateY(-7px) scale(1.015)!important;filter:brightness(1.12) saturate(1.15)!important;
   box-shadow:0 18px 42px rgba(0,215,245,.42),0 0 0 2px rgba(0,238,255,.42),0 0 38px rgba(0,238,255,.58)!important;
 }
+
+
+/* Navbar refinement: compact, evenly spaced links and an icon-only profile control */
+.portal-shell .topbar>.container-fluid{display:flex;align-items:center;gap:0;min-width:0}
+.portal-shell .navbar-brand{flex:0 0 auto;margin-right:clamp(10px,1.2vw,22px)}
+.portal-shell .topbar .navbar-collapse{flex:1 1 auto;min-width:0}
+.portal-shell .topbar .navbar-collapse .navbar-nav{
+  display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;
+  justify-content:flex-start;column-gap:clamp(5px,.55vw,10px);row-gap:2px;
+  min-width:0;margin-right:0!important
+}
+.portal-shell .topbar .navbar-collapse .navbar-nav .nav-item{flex:0 0 auto}
+.portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{
+  display:inline-flex;align-items:center;white-space:nowrap;
+  padding:.42rem clamp(3px,.32vw,6px)!important;
+  font-size:clamp(.68rem,.72vw,.78rem);line-height:1.25;
+}
+.portal-shell .topbar .dropdown.ms-lg-3{flex:0 0 auto;margin-left:clamp(8px,.8vw,14px)!important}
+.portal-shell #profileMenu{
+  width:42px;height:42px;padding:0!important;justify-content:center;
+  border-radius:50%!important;gap:0!important;flex:0 0 42px;
+  border-color:rgba(255,255,255,.35)!important;
+}
+.portal-shell #profileMenu i{margin:0!important;font-size:1.25rem!important}
+@media(min-width:1400px) and (max-width:1799.98px){
+  .portal-shell .navbar-brand{margin-right:10px}
+  .portal-shell .navbar-brand .brand-name{font-size:1.02rem}
+  .portal-shell .navbar-brand .brand-mark{width:44px;height:44px;flex-basis:44px}
+  .portal-shell .topbar .navbar-collapse .navbar-nav{column-gap:3px;row-gap:3px}
+  .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{font-size:.67rem;padding-inline:3px!important}
+  .portal-shell .topbar .dropdown.ms-lg-3{margin-left:8px!important}
+}
+@media(min-width:1800px){
+  .portal-shell .topbar .navbar-collapse .navbar-nav{column-gap:9px}
+  .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{font-size:.78rem;padding-inline:6px!important}
+}
+@media(max-width:1399.98px){
+  .portal-shell .topbar .navbar-collapse.show{max-height:calc(100vh - 76px);overflow-y:auto}
+  .portal-shell .topbar .navbar-collapse .navbar-nav{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+  .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{font-size:.9rem;padding:.6rem .75rem!important}
+  .portal-shell #profileMenu{width:40px;height:40px;flex-basis:40px}
+}
