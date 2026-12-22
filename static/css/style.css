@@ -1062,3 +1062,42 @@ body.portal-shell.dark-mode main .professor-stat-card:hover{
   .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{font-size:.9rem;padding:.6rem .75rem!important}
   .portal-shell #profileMenu{width:40px;height:40px;flex-basis:40px}
 }
+
+
+/* Clearer, roomier navigation with responsive brand relocation */
+@media(min-width:1400px){
+  .portal-shell .topbar>.container-fluid{gap:0!important}
+  .portal-shell .topbar .navbar-collapse{flex:1 1 auto;min-width:0}
+  .portal-shell .topbar .navbar-collapse .navbar-nav{
+    justify-content:flex-start!important;align-items:center;
+    flex-wrap:wrap!important;column-gap:clamp(10px,.85vw,17px)!important;
+    row-gap:5px!important;
+  }
+  .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{
+    font-size:clamp(.82rem,.83vw,.94rem)!important;
+    font-weight:650;letter-spacing:0;
+    padding:.5rem .22rem!important;
+  }
+  .portal-shell .topbar .dropdown.ms-lg-3{margin-left:14px!important}
+}
+@media(min-width:1400px) and (max-width:1799.98px){
+  .portal-shell .navbar-brand .brand-name{display:none!important}
+  .portal-shell .navbar-brand{margin-right:clamp(12px,1.1vw,20px)!important}
+  .portal-shell .topbar .navbar-collapse .navbar-nav{column-gap:clamp(9px,.7vw,13px)!important}
+  .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{font-size:.82rem!important}
+  .portal-shell .dashboard-welcome .eyebrow::before{
+    content:"Department Portal";display:block;
+    color:#1b3155;font:800 1.05rem Manrope,sans-serif;
+    letter-spacing:-.25px;text-transform:none;margin-bottom:7px;
+  }
+  body.dark-mode .portal-shell .dashboard-welcome .eyebrow::before{color:#e7efff}
+}
+@media(min-width:1800px){
+  .portal-shell .topbar .navbar-collapse .navbar-nav{column-gap:15px!important}
+  .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{font-size:.92rem!important}
+  .portal-shell .navbar-brand .brand-name{display:inline!important}
+}
+@media(max-width:1399.98px){
+  .portal-shell .topbar .navbar-collapse .navbar-nav{row-gap:4px!important}
+  .portal-shell .topbar .navbar-collapse .navbar-nav .nav-link{font-size:.95rem!important;font-weight:600}
+}
